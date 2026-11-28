@@ -453,7 +453,7 @@ Both frontends use the gateway URL resolved from `GATEWAY_PORT` or `API_BASE_URL
 
 To manage local development secrets centrally, follow the [local Infisical setup](docs/infisical.md).
 
-For the two-VPS deployment with prebuilt images, see the [production Compose guide](docs/production-compose.md).
+For the two-VPS deployment with prebuilt images, see the [production Compose guide](docs/production-compose.md). The existing source-built VPS installation has its own [AWS deployment guide](deployment/README.md).
 
 ## Additional Documentation
 
