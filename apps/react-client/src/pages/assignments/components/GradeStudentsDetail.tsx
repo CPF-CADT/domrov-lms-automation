@@ -119,10 +119,14 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
             setManualScore(submissionDetail.evaluation.score);
             setManualFeedback(submissionDetail.evaluation.feedback || "");
         } else {
-            setManualScore(0);
+            const current = trackingData.find((item) => {
+                const id = (item as any).userId ?? (item as any).studentId ?? (item as any).id;
+                return String(id) === String(selectedStudentId);
+            });
+            setManualScore(Number(current?.score ?? 0));
             setManualFeedback("");
         }
-    }, [submissionDetail]);
+    }, [submissionDetail, trackingData, selectedStudentId]);
 
     const filteredData = trackingData.filter((item) => {
         const name = "studentId" in item ? item.name : item.name;
@@ -228,8 +232,27 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
                 feedback: manualFeedback
             });
 
+            const refreshed = await submissionService.getSubmissionDetailsTeacher(rosterItem.submissionId);
+            setSubmissionDetail(refreshed);
+            setManualScore(Number(refreshed.evaluation?.score ?? manualScore));
+            setManualFeedback(refreshed.evaluation?.feedback ?? manualFeedback);
+
+            // Reflect the saved override immediately; the detail refresh may
+            // legitimately return a cached 304 response.
+            setSubmissionDetail((current) => current ? {
+                ...current,
+                evaluation: current.evaluation ? {
+                    ...current.evaluation,
+                    score: manualScore,
+                    feedback: manualFeedback,
+                } : current.evaluation,
+            } : current);
+            setTrackingData((items) => items.map((item) => {
+                const itemId = (item as any).userId ?? (item as any).studentId ?? (item as any).id;
+                return String(itemId) === String(selectedStudentId) ? { ...item, score: manualScore, feedback: manualFeedback } : item;
+            }));
+
             showToast("✅ Score updated successfully!", "success");
-            setRefreshCurrent();
         } catch (err: any) {
             const message = err?.response?.data?.message || err?.message || "Failed to update score";
             showToast(message, "error");
@@ -486,7 +509,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
                                                 max={assignment.maxScore}
                                                 min={0}
                                                 disabled={submissionDetail?.evaluation?.isApproved || isApproving}
-                                                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
+                                                className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm disabled:bg-slate-50 disabled:text-slate-700"
                                             />
                                         </div>
                                         <div>
@@ -497,7 +520,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
                                                 placeholder="Enter overall feedback..."
                                                 disabled={submissionDetail?.evaluation?.isApproved || isApproving}
                                                 rows={4}
-                                                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm resize-none"
+                                                className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm resize-none disabled:bg-slate-50 disabled:text-slate-700"
                                             />
                                         </div>
                                     </div>

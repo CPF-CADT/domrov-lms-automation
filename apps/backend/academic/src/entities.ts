@@ -30,6 +30,7 @@ export class Team {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column({ name: 'class_id', type: 'uuid' }) classId!: string;
   @Column({ length: 300 }) name!: string;
+  @Column({ name: 'cover_image_url', type: 'text', nullable: true }) coverImageUrl?: string;
   @Column({ name: 'leader_id', type: 'varchar', nullable: true }) leaderId?: string;
   @Column({ name: 'join_code', length: 6, unique: true }) joinCode!: string;
   @Column({ name: 'max_members', default: 5 }) maxMembers!: number;
@@ -83,6 +84,14 @@ export class Resource {
   @Column({ name: 'content_type', type: 'text', nullable: true }) contentType?: string;
   @Column({ type: 'bigint', nullable: true }) size?: number;
   @Column({ name: 'storage_provider', length: 30, default: 'external' }) storageProvider!: string;
+}
+
+@Entity('assignment_resources')
+@Index(['assignmentId', 'resourceId'], { unique: true })
+export class AssignmentResource {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'assignment_id', type: 'uuid' }) assignmentId!: string;
+  @Column({ name: 'resource_id', type: 'uuid' }) resourceId!: string;
 }
 
 @Entity('submissions')

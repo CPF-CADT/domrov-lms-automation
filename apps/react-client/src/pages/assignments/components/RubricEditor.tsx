@@ -1,4 +1,4 @@
-import { Plus, Trash2, AlertCircle } from "lucide-react";
+import { Plus, Trash2, AlertCircle, ListChecks } from "lucide-react";
 
 export interface RubricItem {
     definition: string;
@@ -42,12 +42,15 @@ export function RubricEditor({ rubrics, maxScore, onRubricsChange }: RubricEdito
 
     return (
         <div className="space-y-4">
-            <div className="flex items-center justify-between">
-                <div>
-                    <label className="block text-sm font-semibold text-slate-900 mb-1">Rubrics</label>
-                    <p className="text-xs text-slate-600">Define grading criteria. Points must total {maxScore}.</p>
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+                <div className="flex items-start gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><ListChecks className="h-4 w-4" /></span>
+                    <div>
+                        <label className="block text-sm font-bold uppercase tracking-wide text-slate-900 mb-1">Rubrics</label>
+                        <p className="text-xs text-slate-500">Define grading criteria. Points must total {maxScore}.</p>
+                    </div>
                 </div>
-                <div className={`text-sm font-semibold ${isBalanced ? 'text-green-600' : 'text-amber-600'}`}>
+                <div className={`rounded-full px-2.5 py-1 text-xs font-semibold ${isBalanced ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'}`}>
                     {totalPoints}/{maxScore} pts
                 </div>
             </div>

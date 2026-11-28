@@ -130,7 +130,7 @@ const TeamCard = ({
 }) => {
   const [showActions, setShowActions] = useState(false);
   const total = assignedStudents.length + (team.members?.length ?? 0);
-  const isFull = total >= team.maxMember;
+  const isFull = total >= team.maxMembers;
 
   return (
     <div
@@ -149,6 +149,7 @@ const TeamCard = ({
         onDrop(e);
       }}
     >
+      {team.coverImageUrl ? <img src={team.coverImageUrl} alt={`${team.name} cover`} className="h-24 w-full object-cover" /> : null}
       {/* Drop overlay */}
       {isDragOver && (
         <div className="absolute inset-0 bg-primary/5 border-2 border-primary border-dashed rounded-xl z-10 flex items-center justify-center pointer-events-none">
@@ -171,7 +172,7 @@ const TeamCard = ({
                     : "bg-primary/10 text-primary"
                 }`}
               >
-                {total}/{team.maxMember} members
+                {total}/{team.maxMembers} members
               </span>
               {team.joinCode && (
                 <button
@@ -423,7 +424,14 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
     setStudentsLoading(true);
     try {
       const raw = await getClassStudents(classId);
-      setStudents(Array.isArray(raw) ? raw : []);
+      const rows = Array.isArray(raw) ? raw : [];
+      // The roster API returns enrollment ids as `id`; team membership needs
+      // the actual authenticated user's id.
+      setStudents(rows.map((row: any) => ({
+        ...row,
+        id: row.userId ?? row.id,
+        userId: row.userId ?? row.id,
+      })));
     } catch {
       // silently fail — panel will show empty
     } finally {
@@ -461,8 +469,8 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
     // Check capacity
     const currentCount =
       (assignments[teamId]?.length ?? 0) + (team.members?.length ?? 0);
-    if (currentCount >= team.maxMember) {
-      alert(`"${team.name}" is full (${team.maxMember} members max).`);
+    if (currentCount >= team.maxMembers) {
+      alert(`"${team.name}" is full (${team.maxMembers} members max).`);
       return;
     }
 

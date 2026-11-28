@@ -116,7 +116,7 @@ export async function approveSubmission(submissionId: number): Promise<any> {
 export async function saveDraftAssignment(
     assessmentId: string | number,
     data: {
-        resources?: { resourceId?: number }[];
+        resourceId?: string | number;
         githubUrl?: string;
         comments?: string;
     }

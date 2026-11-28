@@ -15,7 +15,7 @@ interface CreateTeamModalProps {
 
 interface TeamFormData {
   name: string;
-  maxMember: number;
+  maxMembers: number;
 }
 
 const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModalProps) => {
@@ -24,18 +24,20 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   
-  const [singleTeam, setSingleTeam] = useState<TeamFormData>({ name: "", maxMember: 5 });
-  const [teams, setTeams] = useState<TeamFormData[]>([{ name: "", maxMember: 5 }]);
+  const [singleTeam, setSingleTeam] = useState<TeamFormData>({ name: "", maxMembers: 5 });
+  const [teams, setTeams] = useState<TeamFormData[]>([{ name: "", maxMembers: 5 }]);
   const [activeTeamIndex, setActiveTeamIndex] = useState(0);
+  const [coverImageUrl, setCoverImageUrl] = useState<string>();
 
   const contentRef = useRef<HTMLDivElement>(null);
 
   const resetForm = () => {
-    setSingleTeam({ name: "", maxMember: 5 });
-    setTeams([{ name: "", maxMember: 5 }]);
+    setSingleTeam({ name: "", maxMembers: 5 });
+    setTeams([{ name: "", maxMembers: 5 }]);
     setActiveTeamIndex(0);
     setError(null);
     setSuccess(false);
+    setCoverImageUrl(undefined);
   };
 
   const handleClose = () => {
@@ -47,15 +49,15 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
     if (!team.name.trim()) return "Team name is required";
     if (team.name.length < 2) return "Team name must be at least 2 characters";
     if (team.name.length > 100) return "Team name must be at most 100 characters";
-    if (team.maxMember < 2) return "Max members must be at least 2";
-    if (team.maxMember > 20) return "Max members must be at most 20";
+    if (team.maxMembers < 2) return "Max members must be at least 2";
+    if (team.maxMembers > 20) return "Max members must be at most 20";
     return null;
   };
 
   const handleSingleTeamChange = (field: keyof TeamFormData, value: string | number) => {
     setSingleTeam(prev => ({
       ...prev,
-      [field]: field === "maxMember" ? Number(value) : value
+      [field]: field === "maxMembers" ? Number(value) : value
     }));
     setError(null);
   };
@@ -64,14 +66,14 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
     const newTeams = [...teams];
     newTeams[index] = {
       ...newTeams[index],
-      [field]: field === "maxMember" ? Number(value) : value
+      [field]: field === "maxMembers" ? Number(value) : value
     };
     setTeams(newTeams);
     setError(null);
   };
 
   const addTeam = () => {
-    setTeams(prev => [...prev, { name: "", maxMember: 5 }]);
+    setTeams(prev => [...prev, { name: "", maxMembers: 5 }]);
     setActiveTeamIndex(teams.length);
     setTimeout(() => {
       if (contentRef.current) {
@@ -104,8 +106,9 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
 
         const payload: CreateTeamDto = {
           name: singleTeam.name.trim(),
-          maxMember: singleTeam.maxMember,
+          maxMembers: singleTeam.maxMembers,
           classId,
+          coverImageUrl,
         };
 
         await teamService.createTeam(payload);
@@ -129,7 +132,7 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
           classId,
           teams: validTeams.map(t => ({
             name: t.name.trim(),
-            maxMember: t.maxMember,
+            maxMembers: t.maxMembers,
           })),
         };
 
@@ -157,21 +160,26 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
       size="md"
     >
       <div className="w-full">
+        <p className="mb-5 text-sm text-slate-500">
+          Set up a team now, then assign students from the team workspace.
+        </p>
+
         {/* Mode Selector */}
-        <div className="flex gap-3 pb-4 mb-6 border-b border-slate-200">
+        <div className="grid grid-cols-2 gap-3 pb-5 mb-5 border-b border-slate-200">
           <button
             type="button"
             onClick={() => {
               setMode("single");
               setError(null);
             }}
-            className={`px-4 py-2 text-sm font-medium rounded-lg transition-all ${
+            className={`p-3 text-left rounded-xl border-2 transition-all ${
               mode === "single"
-                ? "bg-primary text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "border-primary bg-primary/5 text-slate-900"
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
             }`}
           >
-            Single Team
+            <span className="block text-sm font-semibold">Single team</span>
+            <span className="mt-1 block text-xs font-normal text-slate-500">Create one team and set its capacity.</span>
           </button>
           <button
             type="button"
@@ -179,13 +187,14 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
               setMode("multiple");
               setError(null);
             }}
-            className={`px-4 py-2 text-sm font-medium rounded-lg transition-all ${
+            className={`p-3 text-left rounded-xl border-2 transition-all ${
               mode === "multiple"
-                ? "bg-primary text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "border-primary bg-primary/5 text-slate-900"
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
             }`}
           >
-            Multiple Teams
+            <span className="block text-sm font-semibold">Multiple teams</span>
+            <span className="mt-1 block text-xs font-normal text-slate-500">Add several teams in one step.</span>
           </button>
         </div>
 
@@ -216,6 +225,18 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
                 required
                 maxLength={100}
               />
+              <p className="-mt-2 text-xs text-slate-500">Use a name students will recognize, such as “Frontend” or “Team Alpha”.</p>
+              <div>
+                <label htmlFor="team-cover" className="mb-2 block text-sm font-medium text-slate-700">Team image</label>
+                <input id="team-cover" type="file" accept="image/*" className="w-full text-sm text-slate-600" onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => setCoverImageUrl(String(reader.result));
+                  reader.readAsDataURL(file);
+                }} />
+                {coverImageUrl ? <img src={coverImageUrl} alt="Team preview" className="mt-2 h-16 w-16 rounded-lg object-cover" /> : null}
+              </div>
               <div>
                 <label htmlFor="team-maxmember" className="block mb-2 text-sm font-medium text-slate-700">
                   Max Members <span className="text-red-500">*</span>
@@ -225,8 +246,8 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
                   type="number"
                   min="2"
                   max="20"
-                  value={singleTeam.maxMember}
-                  onChange={(e) => handleSingleTeamChange("maxMember", e.target.value)}
+                  value={singleTeam.maxMembers}
+                  onChange={(e) => handleSingleTeamChange("maxMembers", e.target.value)}
                   className="w-full px-3 py-2 transition-all border rounded-lg border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary"
                   required
                 />
@@ -235,6 +256,15 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
             </div>
           ) : (
             <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-800">Teams to create</h3>
+                  <p className="text-xs text-slate-500">Add names and set a capacity for each team.</p>
+                </div>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                  {teams.length} {teams.length === 1 ? "team" : "teams"}
+                </span>
+              </div>
               <div
                 ref={contentRef}
                 className="pr-2 space-y-3 overflow-y-auto max-h-96"
@@ -283,8 +313,8 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
                           type="number"
                           min="2"
                           max="20"
-                          value={team.maxMember}
-                          onChange={(e) => handleTeamChange(index, "maxMember", e.target.value)}
+                          value={team.maxMembers}
+                          onChange={(e) => handleTeamChange(index, "maxMembers", e.target.value)}
                           className="w-full px-3 py-2 text-sm border rounded border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                       </div>
@@ -324,7 +354,7 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
                   Creating...
                 </>
               ) : (
-                "Create Team(s)"
+                mode === "single" ? "Create Team" : `Create ${teams.filter((team) => team.name.trim()).length || teams.length} Teams`
               )}
             </button>
           </div>

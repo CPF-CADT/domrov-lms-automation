@@ -8,7 +8,7 @@ import { ClassesController, TeamsController, AssignmentsController, SubmissionsC
 import { AcademicAdminController } from './admin.controller';
 import { ExecutionController } from './execution.controller';
 import { HealthController, MetricsController } from './health';
-import { AcademicClass, Assignment, Enrollment, Resource, Rubric, Submission, Team, TeamMember } from './entities';
+import { AcademicClass, Assignment, AssignmentResource, Enrollment, Resource, Rubric, Submission, Team, TeamMember } from './entities';
 import { AcademicStorageService, LocalStorageAdapter, R2StorageAdapter } from './storage';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { AI_RABBITMQ_CLIENT, EXECUTION_RABBITMQ_CLIENT, EvaluationEventsController, EvaluationPublisher } from './messaging/rabbitmq';
@@ -17,7 +17,7 @@ import { AI_RABBITMQ_CLIENT, EXECUTION_RABBITMQ_CLIENT, EvaluationEventsControll
   imports: [ConfigModule.forRoot({ isGlobal: true }), ClientsModule.registerAsync([
     { name: AI_RABBITMQ_CLIENT, imports: [ConfigModule], inject: [ConfigService], useFactory: (config: ConfigService) => ({ transport: Transport.RMQ, options: { urls: [config.getOrThrow<string>('RABBITMQ_URL')], queue: config.get<string>('RABBITMQ_AI_REQUEST_QUEUE', 'academic-ai-publisher'), exchange: config.get<string>('RABBITMQ_EVENTS_EXCHANGE', 'domrov.events'), exchangeType: 'topic', wildcards: true, queueOptions: { durable: true }, noAck: true, prefetchCount: 10 } }) },
     { name: EXECUTION_RABBITMQ_CLIENT, imports: [ConfigModule], inject: [ConfigService], useFactory: (config: ConfigService) => ({ transport: Transport.RMQ, options: { urls: [config.getOrThrow<string>('RABBITMQ_URL')], queue: config.get<string>('RABBITMQ_EXECUTION_QUEUE', 'domrov.code.execution.worker'), exchange: config.get<string>('RABBITMQ_EVENTS_EXCHANGE', 'domrov.events'), exchangeType: 'topic', routingKey: 'code.execution.requested', queueOptions: { durable: true }, noAck: true } }) },
-  ]), TypeOrmModule.forRootAsync({ inject: [ConfigService], useFactory: (config: ConfigService) => ({ type: 'postgres', url: config.getOrThrow<string>('DATABASE_URL'), entities: [AcademicClass, Enrollment, Team, TeamMember, Assignment, Rubric, Resource, Submission], synchronize: false }) }), TypeOrmModule.forFeature([AcademicClass, Enrollment, Team, TeamMember, Assignment, Rubric, Resource, Submission])],
+  ]), TypeOrmModule.forRootAsync({ inject: [ConfigService], useFactory: (config: ConfigService) => ({ type: 'postgres', url: config.getOrThrow<string>('DATABASE_URL'), entities: [AcademicClass, Enrollment, Team, TeamMember, Assignment, Rubric, Resource, AssignmentResource, Submission], synchronize: false }) }), TypeOrmModule.forFeature([AcademicClass, Enrollment, Team, TeamMember, Assignment, Rubric, Resource, AssignmentResource, Submission])],
   controllers: [ClassesController, TeamsController, AssignmentsController, SubmissionsController, LegacyClassController, LegacyTeamController, LegacyAssessmentController, LegacySubmissionController, LegacyFileController, AcademicAdminController, ExecutionController, HealthController, MetricsController, EvaluationEventsController],
   providers: [AcademicService, JwtBoundaryGuard, AsyncEvaluationClient, EvaluationPublisher, LocalStorageAdapter, R2StorageAdapter, AcademicStorageService, { provide: 'EvaluationClient', useExisting: AsyncEvaluationClient }],
 })

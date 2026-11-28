@@ -109,6 +109,7 @@ export default function CreateClass() {
                                     label=""
                                     maxSizeMB={5}
                                     currentImageUrl={formData.coverImageUrl}
+                                    onPreview={(dataUrl) => setFormData((prev) => ({ ...prev, coverImageUrl: dataUrl }))}
                                     onSuccess={handleImageUploadSuccess}
                                     onError={handleImageUploadError}
                                 />

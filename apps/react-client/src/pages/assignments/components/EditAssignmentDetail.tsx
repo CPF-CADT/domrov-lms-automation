@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Upload, Link2, FileText, Eye, AlertTriangle, Sparkles, ChevronDown, Info, Trash } from "lucide-react";
+import { ArrowLeft, Upload, Link2, FileText, Eye, AlertTriangle, Sparkles, ChevronDown, Info, Trash, ClipboardList, CalendarDays, SlidersHorizontal, BookOpen, UserRound, UsersRound } from "lucide-react";
 import Dialog from "@/components/Dialog";
 import ConfirmationDialog from "@/components/ConfirmationDialog";
 import { RubricEditor, type RubricItem } from "./RubricEditor";
@@ -45,12 +45,17 @@ interface FormData {
   allowedTeamIds: number[];
 }
 
+function toDateTimeLocal(date: Date): string {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return localDate.toISOString().slice(0, 16);
+}
+
 const DEFAULT_FORM: FormData = {
   title: "",
   session: "1",
   submissionType: "individual",
   instructions: "",
-  startDate: "",
+  startDate: toDateTimeLocal(new Date()),
   dueDate: "",
   maxScore: 100,
   allowedSubmissionMethod: SubmissionMethod.GITHUB,
@@ -67,7 +72,7 @@ function mapDtoToFormWithMethods(dto: any): FormData {
     session: String(dto.session ?? "1"),
     submissionType: dto.submissionType?.toLowerCase() === "team" ? "team" : "individual",
     instructions: dto.instruction ?? "",
-    startDate: dto.startDate ? new Date(dto.startDate).toISOString().slice(0, 16) : "",
+    startDate: dto.startDate ? new Date(dto.startDate).toISOString().slice(0, 16) : toDateTimeLocal(new Date()),
     dueDate: dto.dueDate ? new Date(dto.dueDate).toISOString().slice(0, 16) : "",
     maxScore: Math.min(100, dto.maxScore ?? 100),
     allowedSubmissionMethod:
@@ -81,7 +86,7 @@ function mapDtoToFormWithMethods(dto: any): FormData {
   };
 }
 
-function mapToDto(data: FormData, uploadedFiles: UploadedFile[]): UpdateAssessmentDto {
+function mapToDto(data: FormData): UpdateAssessmentDto {
   return {
     title: data.title,
     instruction: data.instructions,
@@ -101,10 +106,6 @@ function mapToDto(data: FormData, uploadedFiles: UploadedFile[]): UpdateAssessme
     rubrics: data.rubrics.length > 0 ? data.rubrics : [
       { definition: "Overall Score", totalScore: data.maxScore }
     ],
-    resources: uploadedFiles
-      .filter(file => file.resourceId)
-      .map(file => ({ resourceId: file.resourceId! })),
-    allowedTeamIds: data.submissionType === "team" ? data.allowedTeamIds : [],
   };
 }
 
@@ -118,7 +119,9 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
     if (!isNewDraft) return DEFAULT_FORM;
     try {
       const saved = storage.getJson<Partial<FormData>>(draftKey);
-      return saved ? { ...DEFAULT_FORM, ...saved } : DEFAULT_FORM;
+      return saved
+        ? { ...DEFAULT_FORM, ...saved, startDate: saved.startDate || DEFAULT_FORM.startDate }
+        : DEFAULT_FORM;
     } catch {
       return DEFAULT_FORM;
     }
@@ -142,6 +145,48 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
   const [isDeleting, setIsDeleting] = useState(false);
   const [linkInput, setLinkInput] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const assignmentGridRef = useRef<HTMLFormElement>(null);
+
+  // Use independent column stacking on desktop so cards do not inherit the
+  // height of the card beside them. Mobile falls back to a normal single
+  // column with the regular gap.
+  useLayoutEffect(() => {
+    const grid = assignmentGridRef.current;
+    if (!grid) return;
+
+    const layout = () => {
+      const items = Array.from(grid.querySelectorAll<HTMLElement>("[data-masonry-item]"));
+      const desktop = window.matchMedia("(min-width: 1024px)").matches;
+      if (!desktop) {
+        items.forEach((item) => {
+          item.style.gridColumn = "";
+          item.style.gridRowStart = "";
+          item.style.gridRowEnd = "";
+        });
+        return;
+      }
+
+      const columns = [1, 2].map((column) => items
+        .filter((item) => item.dataset.masonryColumn === String(column))
+        .sort((a, b) => Number(a.dataset.masonryOrder) - Number(b.dataset.masonryOrder)));
+
+      columns.forEach((columnItems, columnIndex) => {
+        let row = 1;
+        columnItems.forEach((item) => {
+          item.style.gridColumn = String(columnIndex + 1);
+          item.style.gridRowStart = String(row);
+          const span = Math.max(1, Math.ceil((item.getBoundingClientRect().height + 24) / 4));
+          item.style.gridRowEnd = `span ${span}`;
+          row += span;
+        });
+      });
+    };
+
+    layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [formData, uploadedFiles.length, teams.length, aiExpanded]);
 
   useEffect(() => {
     storage.setJson(draftKey, formData);
@@ -379,7 +424,7 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
   }
 
   async function updateAssignmentData(): Promise<string | number> {
-    const dto = mapToDto(formData, uploadedFiles);
+    const dto = mapToDto(formData);
     console.log("📤 Updating assignment:", id, dto);
     await assessmentService.updateAssessment(id, dto);
     console.log("✅ Assignment updated");
@@ -437,7 +482,6 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
     }
   };
 
-  const handleReset = () => setResetDialogOpen(true);
   const handleCancel = () => setCancelDialogOpen(true);
   const handlePreview = () => console.log("Preview:", formData);
 
@@ -464,9 +508,10 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
   }
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-7xl pb-10">
       {/* Header */}
-      <div className="flex items-center gap-3 mb-8">
+      <div className="sticky top-0 z-20 -mx-5 mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-slate-50/95 px-5 py-4 backdrop-blur">
+        <div className="flex items-center gap-3">
         <button
           onClick={handleCancel}
           className="flex items-center justify-center transition-colors rounded-lg w-9 h-9 hover:bg-slate-100 text-slate-600 hover:text-slate-900"
@@ -474,9 +519,24 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">{isNewDraft ? "Create Assignment" : "Edit Assignment"}</h1>
-          <p className="mt-2 text-slate-600">{isNewDraft ? "Set up a new assignment with instructions, resources, and grading rules." : "Update assignment details and settings"}</p>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">{isNewDraft ? "Create Assignment" : "Edit Assignment"}</h1>
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-amber-700 ring-1 ring-amber-200">Draft</span>
+          </div>
+          <p className="mt-1 text-sm text-slate-500">{isNewDraft ? "Set up the assignment details and rules for this class." : "Update assignment details and settings for this class."}</p>
         </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={handlePreview} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50">
+            <Eye className="h-4 w-4" /> Preview
+          </button>
+          <button type="button" onClick={handleSaveDraft} disabled={isSaving || !formData.title} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+            {isSaving ? "Saving..." : "Save Draft"}
+          </button>
+          <button type="submit" form="edit-assignment-form" disabled={isSaving || !formData.title || formData.maxScore > 100} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300">
+            {isSaving ? "Publishing..." : "Publish"}
+          </button>
+      </div>
       </div>
 
       {/* API Error */}
@@ -487,15 +547,22 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <style>{`\n        .assignment-masonry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 4px; column-gap: 24px; row-gap: 0; align-items: start; }\n        @media (max-width: 1023px) { .assignment-masonry-grid { grid-template-columns: 1fr; grid-auto-rows: auto; row-gap: 24px; } }\n      `}</style>
+      <form ref={assignmentGridRef} id="edit-assignment-form" onSubmit={handleSubmit} className="assignment-masonry-grid">
         {/* Assignment setup sections */}
-        <div className="space-y-6">
+        <div className="contents">
 
           {/* General Information */}
-          <div className="bg-white border border-slate-200 rounded-lg p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-sm font-bold tracking-wider uppercase text-slate-900">General Information</h2>
-              <span className="px-3 py-1 text-xs font-semibold text-blue-600 bg-blue-50 rounded-full">REQUIRED</span>
+          <div data-masonry-item data-masonry-column="1" data-masonry-order="1" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5 flex items-start justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><ClipboardList className="h-4 w-4" /></span>
+                <div>
+                  <h2 className="text-sm font-bold uppercase tracking-wide text-slate-900">General Information</h2>
+                  <p className="mt-1 text-xs text-slate-500">Basic details about the assignment</p>
+                </div>
+              </div>
+              <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-600">Required</span>
             </div>
             <div className="space-y-5">
               <div>
@@ -512,7 +579,7 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
                   required
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block mb-2 text-xs font-semibold tracking-wide uppercase text-slate-700">
                     Session # <span className="text-red-500">*</span>
@@ -529,16 +596,23 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
                   <p className="mt-1 text-xs text-slate-400">Session number e.g. 1, 2, 3</p>
                 </div>
                 <div>
-                  <label className="block mb-2 text-xs font-semibold tracking-wide uppercase text-slate-700">Type</label>
-                  <select
-                    name="submissionType"
-                    value={formData.submissionType}
-                    onChange={handleInputChange}
-                    className="w-full px-3 py-2.5 text-sm bg-white text-slate-900 border border-slate-200 rounded-lg appearance-none cursor-pointer hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                  >
-                    <option value="individual">Individual</option>
-                    <option value="team">Team</option>
-                  </select>
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-700">Type <span className="text-red-500">*</span></label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([['individual', 'Individual', UserRound], ['team', 'Group', UsersRound] ] as const).map(([value, label, Icon]) => (
+                      <label key={value} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm transition ${formData.submissionType === value ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`}>
+                        <input
+                          type="radio"
+                          name="submissionType"
+                          value={value}
+                          checked={formData.submissionType === value}
+                          onChange={() => setFormData((prev) => ({ ...prev, submissionType: value }))}
+                          className="sr-only"
+                        />
+                        <Icon className="h-4 w-4" />
+                        <span className="font-medium">{label}</span>
+                      </label>
+                    ))}
+                  </div>
                 </div>
               </div>
               {formData.submissionType === "team" && (
@@ -561,9 +635,15 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
           </div>
 
           {/* Scheduling */}
-          <div className="bg-white border border-slate-200 rounded-lg p-6">
-            <h2 className="mb-6 text-sm font-bold tracking-wider uppercase text-slate-900">Scheduling</h2>
-            <div className="space-y-5">
+          <div data-masonry-item data-masonry-column="2" data-masonry-order="1" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5 flex items-start gap-3 border-b border-slate-100 pb-4">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><CalendarDays className="h-4 w-4" /></span>
+              <div>
+                <h2 className="text-sm font-bold uppercase tracking-wide text-slate-900">Scheduling</h2>
+                <p className="mt-1 text-xs text-slate-500">Set when students can start and submit</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block mb-2 text-xs font-semibold tracking-wide uppercase text-slate-700">Start Date</label>
                 <input
@@ -588,9 +668,15 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
           </div>
 
           {/* Grading & Rules */}
-          <div className="bg-white border border-slate-200 rounded-lg p-6">
-            <h2 className="mb-6 text-sm font-bold tracking-wider uppercase text-slate-900">Grading & Rules</h2>
-            <div className="space-y-5">
+          <div data-masonry-item data-masonry-column="2" data-masonry-order="2" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5 flex items-start gap-3 border-b border-slate-100 pb-4">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><SlidersHorizontal className="h-4 w-4" /></span>
+              <div>
+                <h2 className="text-sm font-bold uppercase tracking-wide text-slate-900">Grading &amp; Rules</h2>
+                <p className="mt-1 text-xs text-slate-500">Configure scoring and submission requirements</p>
+              </div>
+            </div>
+            <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block mb-2 text-xs font-semibold tracking-wide uppercase text-slate-700">
@@ -624,15 +710,21 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
                   </select>
                 </div>
               </div>
-              <div className="flex items-center justify-between pt-2">
-                <p className="text-sm font-medium text-slate-900">Late Submissions</p>
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Late Submissions</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Allow students to submit after the due date</p>
+                </div>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input type="checkbox" name="allowLateSubmissions" checked={formData.allowLateSubmissions} onChange={handleInputChange} className="sr-only peer" />
                   <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600" />
                 </label>
               </div>
-              <div className="flex items-center justify-between pt-2">
-                <p className="text-sm font-medium text-slate-900">AI Evaluation</p>
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">AI Evaluation</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Automatically evaluate submissions with AI</p>
+                </div>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
@@ -656,7 +748,7 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
 
         {/* AI Evaluation Info Section */}
         {formData.aiEvaluationEnabled && (
-          <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-6">
+          <div data-masonry-item data-masonry-column="2" data-masonry-order="4" className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4 cursor-pointer" onClick={() => setAiExpanded(!aiExpanded)}>
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-blue-100 rounded-lg">
@@ -708,13 +800,20 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
         )}
 
         {/* Instructions and resources */}
-        <div className="space-y-6">
+        <div className="contents">
 
           {/* Instructions */}
-          <div className="bg-white border border-slate-200 rounded-lg p-6">
-            <h2 className="mb-4 text-sm font-bold tracking-wider uppercase text-slate-900">
-              Instructions <span className="text-red-500">*</span>
-            </h2>
+          <div data-masonry-item data-masonry-column="1" data-masonry-order="2" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-4 flex items-start justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><BookOpen className="h-4 w-4" /></span>
+                <div>
+                  <h2 className="text-sm font-bold uppercase tracking-wide text-slate-900">Instructions <span className="text-red-500">*</span></h2>
+                  <p className="mt-1 text-xs text-slate-500">Provide clear instructions for students</p>
+                </div>
+              </div>
+              <span className="text-xs text-slate-500">Markdown enabled</span>
+            </div>
             <div className="overflow-hidden border border-slate-200 rounded-lg">
               <div className="flex items-center gap-2 p-3 border-b border-slate-200 bg-slate-50">
                 <button type="button" className="p-1 text-sm font-bold text-slate-700 rounded hover:bg-slate-200 transition-colors">B</button>
@@ -727,15 +826,32 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
                 value={formData.instructions}
                 onChange={handleInputChange}
                 placeholder="Outline expectations and deliverables..."
-                className="w-full h-40 px-4 py-3 text-sm bg-white text-slate-900 resize-none placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                maxLength={5000}
+                className="h-44 w-full resize-none bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 required
               />
+              <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                <span>Use clear requirements, deliverables, and expectations.</span>
+                <span>{formData.instructions.length.toLocaleString()} / 5,000</span>
+              </div>
             </div>
           </div>
 
           {/* Resources */}
-          <div className="bg-white border border-slate-200 rounded-lg p-6">
-            <h2 className="mb-4 text-sm font-bold tracking-wider uppercase text-slate-900">Resources</h2>
+          <div data-masonry-item data-masonry-column="1" data-masonry-order="3" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5 flex items-start justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Upload className="h-4 w-4" /></span>
+                <div>
+                  <h2 className="text-sm font-bold uppercase tracking-wide text-slate-900">Resources</h2>
+                  <p className="mt-1 text-xs text-slate-500">Files and links to help students complete the assignment</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">Optional</span>
+                <span className="text-xs text-slate-500">{uploadedFiles.length} files added</span>
+              </div>
+            </div>
 
             {/* Error Message Display */}
             {error && (
@@ -891,7 +1007,7 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
         </div>
 
         {/* Rubrics Section */}
-        <div className="bg-white text-black border border-slate-200 rounded-lg p-6">
+        <div data-masonry-item data-masonry-column="2" data-masonry-order="3" className="rounded-2xl border border-slate-200 bg-white p-6 text-black shadow-sm">
           <RubricEditor
             rubrics={formData.rubrics}
             maxScore={formData.maxScore}
@@ -899,36 +1015,6 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
           />
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center justify-between pt-6 border-t border-slate-200">
-          <button type="button" onClick={handlePreview} className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900">
-            <Eye className="w-4 h-4" />
-            Preview
-          </button>
-          <div className="flex gap-3">
-            <button type="button" onClick={handleReset} disabled={isSaving} className="px-4 py-2 text-sm font-medium text-slate-700 border border-slate-300 rounded-lg transition-colors hover:bg-slate-50 disabled:opacity-50">
-              Reset
-            </button>
-            <button type="button" onClick={handleCancel} disabled={isSaving} className="px-4 py-2 text-sm font-medium text-slate-700 border border-slate-300 rounded-lg transition-colors hover:bg-slate-50 disabled:opacity-50">
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              disabled={isSaving || !formData.title}
-              className="px-6 py-2 text-sm font-medium text-slate-700 border border-slate-300 rounded-lg transition-colors hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isSaving ? "Saving..." : "Save Changes"}
-            </button>
-            <button
-              type="submit"
-              disabled={isSaving || !formData.title || formData.maxScore > 100}
-              className="px-6 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg transition-colors hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed"
-            >
-              {isSaving ? "Publishing..." : "Publish"}
-            </button>
-          </div>
-        </div>
       </form>
 
       {/* Cancel Dialog */}

@@ -26,7 +26,7 @@ export async function createClass(data: CreateClassDto): Promise<ClassResponseDt
  */
 export async function getMyClasses(): Promise<GetMyClassesResponseDto[]> {
     const response = (await axiosInstance.get('/class/my-classes')).data;
-    return response.data;
+    return Array.isArray(response?.data) ? response.data : [];
 }
 
 /**
@@ -43,6 +43,11 @@ export async function updateClass(classId: string, data: UpdateClassDto): Promis
 export async function deleteClass(classId: string): Promise<MessageResponse> {
     const response = (await axiosInstance.delete(`/class/${classId}`)).data;
     return response;
+}
+
+export async function leaveClass(classId: string): Promise<MessageResponse> {
+    const response = (await axiosInstance.delete(`/class/${classId}/leave`)).data;
+    return response.data ?? response;
 }
 
 /**
@@ -64,9 +69,14 @@ export async function joinClassByToken(data: JoinClassByTokenDto): Promise<JoinC
 /**
  * Get all students in a class
  */
-export async function getClassStudents(classId: string): Promise<any[]> {
-    const response = (await axiosInstance.get(`/class/${classId}/students`)).data;
-    return response.data || response;
+export async function getClassStudents(classId: string): Promise<unknown> {
+    // Roster membership changes immediately after a student joins. Avoid a
+    // browser/proxy 304 with an empty body hiding the newly joined student.
+    const response = (await axiosInstance.get(`/class/${classId}/students`, {
+        params: { _ts: Date.now() },
+        headers: { 'Cache-Control': 'no-cache' },
+    })).data;
+    return Array.isArray(response?.data) ? response.data : [];
 }
 
 /**
@@ -106,6 +116,7 @@ const classService = {
     getMyClasses,
     updateClass,
     deleteClass,
+    leaveClass,
     joinClassByCode,
     joinClassByToken,
     getClassStudents,

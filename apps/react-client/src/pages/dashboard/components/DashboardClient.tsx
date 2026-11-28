@@ -17,6 +17,10 @@ export default function DashboardClient() {
   const [classList, setClassList] = useState<ClassCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [editingClass, setEditingClass] = useState<ClassCard | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editImage, setEditImage] = useState<string | undefined>();
 
   // Fetch classes on mount
   useEffect(() => {
@@ -110,6 +114,15 @@ export default function DashboardClient() {
     setDeleteModalState({ isOpen: false, classId: null, className: "" });
   }, []);
 
+  const handleLeaveClass = useCallback(async (classId: string) => {
+    try {
+      await classService.leaveClass(classId);
+      setClassList((previous) => previous.filter((item) => item.id.toString() !== classId));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Could not leave class");
+    }
+  }, []);
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center flex-1">
@@ -147,7 +160,7 @@ export default function DashboardClient() {
           </div>
         )}
 
-        <div className="grid gap-6 mt-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           <ClassGrid
             items={filteredClasses}
             onOpen={(id) => {
@@ -156,20 +169,24 @@ export default function DashboardClient() {
             }}
             activeClassId={null}
             onEdit={(id) => {
-              console.log("Edit class:", id);
-              // TODO: Implement edit class functionality
+              const current = classList.find((item) => String(item.id) === String(id));
+              if (!current) return;
+              navigate(`/classes/${id}/edit`);
             }}
             onViewMembers={(id) => {
               console.log("View members for class:", id);
               // TODO: Implement view members functionality
             }}
             onLeaveClass={(id) => {
-              console.log("Leave class:", id);
-              // TODO: Implement leave class functionality
+              void handleLeaveClass(id);
             }}
             onDeleteClass={(id) => {
-              console.log("Delete class:", id);
-              // TODO: Implement delete class functionality
+              const classItem = classList.find(c => c.id.toString() === id);
+              setDeleteModalState({
+                isOpen: true,
+                classId: id,
+                className: classItem?.name ?? "this class",
+              });
             }}
             onShareClass={(id) => {
               console.log("Share class:", id);
@@ -197,6 +214,7 @@ export default function DashboardClient() {
         onConfirm={handleDeleteConfirm}
         onCancel={handleDeleteCancel}
       />
+      {editingClass && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4"><div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"><h2 className="text-lg font-semibold text-slate-900">Edit Class</h2><input className="mt-4 w-full rounded-lg border p-3 text-slate-900" value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Class name" /><textarea className="mt-3 w-full rounded-lg border p-3 text-slate-900" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} placeholder="Description" rows={3} /><input className="mt-3 w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-medium file:text-slate-700 hover:file:bg-slate-200" type="file" accept="image/*" onChange={(e) => { const f=e.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>setEditImage(String(r.result)); r.readAsDataURL(f); }} />{editImage && <img src={editImage} className="mt-3 h-24 w-full rounded-lg object-cover" alt="Preview" />}<div className="mt-5 flex justify-end gap-2"><button className="rounded-lg px-4 py-2 text-slate-600" onClick={() => setEditingClass(null)}>Cancel</button><button className="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white" onClick={() => { void classService.updateClass(String(editingClass.id), { name: editName.trim(), description: editDescription.trim(), coverImageUrl: editImage }).then(() => { setClassList(items => items.map(item => String(item.id)===String(editingClass.id)?{...item,name:editName.trim(),description:editDescription.trim(),coverImageUrl:editImage}:item)); setEditingClass(null); }); }}>Save changes</button></div></div></div>}
     </div>
   );
 }

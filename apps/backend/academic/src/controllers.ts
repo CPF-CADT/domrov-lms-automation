@@ -47,6 +47,7 @@ export class LegacyClassController {
   @Get('my-classes') list(@Req() req: AuthenticatedRequest) { return this.academic.listClasses(req.user.sub).then(data => ({ success: true, data })); }
   @Patch(':classId') update(@Param('classId') id: string, @Body() input: UpdateClassDto, @Req() req: AuthenticatedRequest) { return this.academic.updateClass(id, input, req.user.sub).then(data => ({ success: true, data })); }
   @Delete(':classId') remove(@Param('classId') id: string, @Req() req: AuthenticatedRequest) { return this.academic.deleteClass(id, req.user.sub).then(data => ({ success: true, data })); }
+  @Delete(':classId/leave') leave(@Param('classId') id: string, @Req() req: AuthenticatedRequest) { return this.academic.leaveClass(id, req.user.sub).then(data => ({ success: true, data })); }
   @Post('join/code') join(@Body() input: JoinClassDto, @Req() req: AuthenticatedRequest) { return this.academic.joinClass(input, req.user.sub).then(data => ({ success: true, data })); }
   @Get(':classId/students') students(@Param('classId') id: string, @Req() req: AuthenticatedRequest) { return this.academic.listStudents(id, req.user.sub).then(data => ({ success: true, data })); }
 }
@@ -60,7 +61,7 @@ export class LegacyTeamController {
   @Get('class/:classId') list(@Param('classId') id: string, @Req() req: AuthenticatedRequest) { return this.academic.listTeams(id, req.user.sub).then(data => ({ success: true, data })); }
   @Get(':teamId') get(@Param('teamId') id: string, @Req() req: AuthenticatedRequest) { return this.academic.getTeam(id, req.user.sub).then(data => ({ success: true, data })); }
   @Delete(':teamId') remove(@Param('teamId') id: string, @Req() req: AuthenticatedRequest) { return this.academic.deleteTeam(id, req.user.sub).then(data => ({ success: true, data })); }
-  @Delete(':teamId/leave') leave(@Param('teamId') id: string, @Req() req: AuthenticatedRequest) { return this.academic.removeTeamMember(id, req.user.sub, req.user.sub).then(data => ({ success: true, data })); }
+  @Delete(':teamId/leave') leave(@Param('teamId') id: string, @Req() req: AuthenticatedRequest) { return this.academic.leaveTeam(id, req.user.sub).then(data => ({ success: true, data })); }
   @Delete(':teamId/members/:memberId') removeMember(@Param('teamId') id: string, @Param('memberId') memberId: string, @Req() req: AuthenticatedRequest) { return this.academic.removeTeamMember(id, memberId, req.user.sub).then(data => ({ success: true, data })); }
   @Post(':teamId/members/:memberId') addMember(@Param('teamId') id: string, @Param('memberId') memberId: string, @Req() req: AuthenticatedRequest) { return this.academic.addTeamMember(id, memberId, req.user.sub).then(data => ({ success: true, data })); }
 }

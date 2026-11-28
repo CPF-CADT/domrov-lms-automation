@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, Edit2, Eye, Trash2, Loader2, AlertTriangle } from "lucide-react";
+import { Plus, Edit2, Eye, Trash2, Loader2 } from "lucide-react";
 import assessmentService from "@/services/assessmentService";
 import type { AssessmentListItemDto } from "@/types/assessment";
 import { routes } from "@/lib/routes";
@@ -50,6 +50,16 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
   const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
   const [sessionMode, setSessionMode] = useState<"existing" | "new">("existing");
   const [selectedSession, setSelectedSession] = useState("1");
+
+  // A session only exists when an assignment explicitly has a valid session.
+  // Do not infer Session 1 for an empty class; new classes have no existing
+  // session to choose from.
+  const existingSessions = [...new Set(
+    assignments
+      .map((assignment) => assignment.session)
+      .filter((session): session is number => typeof session === "number" && Number.isFinite(session))
+  )].sort((a, b) => a - b);
+  const nextSession = (existingSessions.at(-1) ?? 0) + 1;
 
   const itemsPerPage = 4;
 
@@ -156,7 +166,7 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
 
       // Close dialog and reset state
       setSessionDialogOpen(false);
-      setSessionMode("existing");
+      setSessionMode(existingSessions.length > 0 ? "existing" : "new");
       setSelectedSession("1");
 
       // Navigate to create page with the new assignment ID
@@ -172,15 +182,14 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
   // Open session selection dialog
   const handleOpenSessionDialog = () => {
     // Get existing sessions
-    const existingSessions = [...new Set(assignments.map(a => a.session || 1))].sort((a, b) => a - b);
-
     if (existingSessions.length > 0) {
       setSelectedSession(String(existingSessions[0]));
+      setSessionMode("existing");
     } else {
-      setSelectedSession("1");
+      setSelectedSession(String(nextSession));
+      setSessionMode("new");
     }
 
-    setSessionMode("existing");
     setSessionDialogOpen(true);
   };
 
@@ -378,56 +387,59 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
 
       {/* Session Selection Dialog */}
       {sessionDialogOpen && (
-        <div className="fixed inset-0 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-lg max-w-md w-full mx-4 p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <AlertTriangle className="w-5 h-5 text-blue-600" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 px-4 backdrop-blur-[2px]">
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/5">
+            <div className="border-b border-slate-100 px-6 py-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                  <Plus className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">Create assignment</h2>
+                  <p className="mt-1 text-sm text-slate-500">Choose where this assignment belongs.</p>
+                </div>
               </div>
-              <h2 className="text-lg font-bold text-slate-900">Create Assignment</h2>
             </div>
 
-            <p className="text-sm text-slate-600 mb-6">
-              Which session do you want to create this assignment for?
-            </p>
-
-            <div className="space-y-4 mb-6">
-              {/* Existing Session Option */}
-              <label className="flex items-center p-4 border-2 rounded-lg cursor-pointer transition-colors"
-                style={{ borderColor: sessionMode === "existing" ? "#2563eb" : "#e2e8f0", backgroundColor: sessionMode === "existing" ? "#eff6ff" : "transparent" }}>
-                <input
-                  type="radio"
-                  name="session-mode"
-                  value="existing"
-                  checked={sessionMode === "existing"}
-                  onChange={() => setSessionMode("existing")}
-                  className="mr-3"
-                />
-                <div>
-                  <p className="font-semibold text-slate-900">Existing Session</p>
-                  <p className="text-xs text-slate-500">Add to an existing session</p>
-                </div>
-              </label>
-
-              {sessionMode === "existing" && (
-                <div className="ml-7 mb-4">
-                  <select
-                    value={selectedSession}
-                    onChange={(e) => setSelectedSession(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {[...new Set(assignments.map(a => a.session || 1))].sort((a, b) => a - b).map((session) => (
-                      <option key={session} value={session}>
-                        Session {session}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+            <div className="space-y-3 px-6 py-5">
+              {existingSessions.length > 0 && (
+                <label className={`block cursor-pointer rounded-xl border-2 p-4 transition-colors ${sessionMode === "existing" ? "border-blue-500 bg-blue-50/70" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="radio"
+                      name="session-mode"
+                      value="existing"
+                      checked={sessionMode === "existing"}
+                      onChange={() => setSessionMode("existing")}
+                      className="mt-1 h-4 w-4 accent-blue-600"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="font-semibold text-slate-900">Add to an existing session</p>
+                        <span className="rounded-full bg-white px-2 py-1 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
+                          {existingSessions.length} available
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">Keep this assignment with work already in progress.</p>
+                      {sessionMode === "existing" && (
+                        <select
+                          aria-label="Existing session"
+                          value={selectedSession}
+                          onChange={(e) => setSelectedSession(e.target.value)}
+                          className="mt-3 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                        >
+                          {existingSessions.map((session) => (
+                            <option key={session} value={session}>Session {session}</option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  </div>
+                </label>
               )}
 
               {/* New Session Option */}
-              <label className="flex items-center p-4 border-2 rounded-lg cursor-pointer transition-colors"
-                style={{ borderColor: sessionMode === "new" ? "#2563eb" : "#e2e8f0", backgroundColor: sessionMode === "new" ? "#eff6ff" : "transparent" }}>
+              <label className={`block cursor-pointer rounded-xl border-2 p-4 transition-colors ${sessionMode === "new" ? "border-blue-500 bg-blue-50/70" : "border-slate-200 bg-white hover:border-slate-300"}`}>
                 <input
                   type="radio"
                   name="session-mode"
@@ -435,34 +447,32 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
                   checked={sessionMode === "new"}
                   onChange={() => {
                     setSessionMode("new");
-                    const maxSession = assignments.length > 0
-                      ? Math.max(...assignments.map(a => a.session || 1))
-                      : 0;
-                    setSelectedSession(String(maxSession + 1));
+                    setSelectedSession(String(nextSession));
                   }}
-                  className="mr-3"
+                  className="mr-3 h-4 w-4 accent-blue-600"
                 />
-                <div>
-                  <p className="font-semibold text-slate-900">New Session</p>
-                  <p className="text-xs text-slate-500">
-                    Create a new session {assignments.length > 0 ? `(Session ${Math.max(...assignments.map(a => a.session || 1)) + 1})` : "(Session 1)"}
-                  </p>
+                <div className="inline-block align-top">
+                  <p className="font-semibold text-slate-900">Start a new session</p>
+                  <p className="mt-1 text-xs text-slate-500">Create a fresh session for a new unit of work.</p>
+                  <span className="mt-3 inline-flex rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-100">
+                    Session {nextSession}
+                  </span>
                 </div>
               </label>
             </div>
 
             {/* Buttons */}
-            <div className="flex gap-3">
+            <div className="flex gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
               <button
                 onClick={() => setSessionDialogOpen(false)}
-                className="flex-1 px-4 py-2 text-sm font-medium text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+                className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreateAssignment}
                 disabled={creatingDraft}
-                className="flex-1 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+                className="flex-1 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {creatingDraft ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                 Create

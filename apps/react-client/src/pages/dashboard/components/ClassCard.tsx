@@ -3,7 +3,7 @@
 import { useState } from "react";
 import DropdownMenu from "@/components/ui/DropdownMenu";
 import type { ClassCard as ClassCardType } from "@/types/classCard";
-import { MoreVertical, Edit2, Users, LogOut, Trash2, Share2 } from "lucide-react";
+import { MoreVertical, Edit2, LogOut, Trash2 } from "lucide-react";
 
 interface ClassCardProps {
   classItem: ClassCardType;
@@ -24,16 +24,14 @@ export default function ClassCard({
   onOpen,
   isActive = false,
   onEdit,
-  onViewMembers,
   onLeaveClass,
   onDeleteClass,
-  onShareClass,
 }: ClassCardProps) {
   const [copied, setCopied] = useState(false);
 
   const ownerName = classItem.owner
     ? `${classItem.owner.firstName} ${classItem.owner.lastName}`
-    : "Unknown";
+    : "Not assigned";
 
   const statusColor =
     classItem.status === "ACTIVE"
@@ -68,7 +66,7 @@ export default function ClassCard({
   };
 
   return (
-    <article className={`relative bg-white rounded-xl border shadow-sm transition-all duration-200 overflow-visible flex flex-col h-[340px] cursor-pointer ${isActive
+    <article className={`relative flex min-h-[320px] flex-col overflow-visible rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-200 ${isActive
         ? "border-blue-500 shadow-lg ring-2 ring-blue-200 scale-[1.02]"
         : "border-slate-200 hover:shadow-lg hover:border-slate-300 hover:scale-[1.02]"
       }`}>
@@ -77,11 +75,11 @@ export default function ClassCard({
         <img
           src={classItem.coverImageUrl}
           alt={classItem.name}
-          className="object-cover w-full h-28 shrink-0"
+          className="h-[100px] w-full shrink-0 object-cover"
         />
       ) : (
-        <div className="flex items-center justify-center w-full transition-colors duration-200 h-28 bg-gradient-to-br from-slate-100 to-slate-50 shrink-0 hover:from-slate-200 hover:to-slate-100">
-          <span className="text-4xl font-bold text-slate-300">
+        <div className="flex h-[100px] w-full shrink-0 items-center justify-center bg-slate-100">
+          <span className="text-4xl font-bold tracking-tight text-slate-500">
             {classItem.name
               ?.split(" ")
               .map((w) => w[0])
@@ -93,11 +91,11 @@ export default function ClassCard({
       )}
 
       {/* Card Content */}
-      <div className="flex flex-col flex-1 min-h-0 p-4 overflow-visible">
+      <div className="flex min-h-0 flex-1 flex-col overflow-visible p-3.5">
         {/* Header: Name + Status + Menu */}
-        <div className="flex items-start justify-between gap-2 mb-2 relative z-20">
+        <div className="relative z-20 mb-2 flex items-start justify-between gap-2">
           <div className="flex-1">
-            <h3 className="text-sm font-semibold text-slate-900 line-clamp-1">
+            <h3 className="line-clamp-1 text-base font-semibold text-slate-900">
               {classItem.name}
             </h3>
           </div>
@@ -115,17 +113,7 @@ export default function ClassCard({
                 label: "Edit Class",
                 icon: <Edit2 className="w-4 h-4" />,
                 onClick: () => onEdit?.(classItem.id?.toString?.() ?? ""),
-              },
-              {
-                label: "View Members",
-                icon: <Users className="w-4 h-4" />,
-                onClick: () => onViewMembers?.(classItem.id?.toString?.() ?? ""),
-              },
-              {
-                label: "Share Class",
-                icon: <Share2 className="w-4 h-4" />,
-                onClick: () => onShareClass?.(classItem.id?.toString?.() ?? ""),
-                divider: true,
+                condition: classItem.role === "Teacher",
               },
               {
                 label: "Leave Class",
@@ -155,12 +143,12 @@ export default function ClassCard({
         </div>
 
         {/* Description */}
-        <p className="h-8 mb-2 text-xs text-slate-600 line-clamp-2">
+        <p className="mb-2 line-clamp-2 min-h-8 text-sm leading-5 text-slate-600">
           {classItem.description || "No description"}
         </p>
 
         {/* Owner Info */}
-        <div className="flex items-center gap-2 text-xs text-slate-500">
+        <div className="flex items-center gap-2 text-sm text-slate-500">
           <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
           </svg>
@@ -168,7 +156,7 @@ export default function ClassCard({
         </div>
 
         {/* Role Badge */}
-        <div className="h-5 my-2">
+        <div className="mt-2 min-h-5">
           {classItem.role && (
             <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${roleColor}`}>
               {classItem.role}
@@ -177,7 +165,7 @@ export default function ClassCard({
         </div>
 
         {/* Join Code (only show for teachers) */}
-        <div className="h-5 text-xs">
+        <div className="-mt-6 mb-0 flex min-h-5 justify-end text-xs">
           {classItem.joinCode && classItem.role === "Teacher" && (
             <div className="flex items-center gap-2">
               <span className="text-slate-500">Code:</span>
@@ -204,7 +192,7 @@ export default function ClassCard({
         </div>
 
         {/* Action Button */}
-        <div className="pt-2 mt-auto border-t border-slate-100">
+        <div className="mt-3 border-t border-slate-100 pt-2.5">
           <button
             className="w-full px-4 py-2 text-sm font-medium text-white transition-colors rounded-lg bg-slate-900 hover:bg-slate-800"
             onClick={onOpen ? () => onOpen(classItem.id?.toString?.() ?? "", classItem.role) : undefined}

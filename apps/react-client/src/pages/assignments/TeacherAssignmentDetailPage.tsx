@@ -132,7 +132,7 @@ export default function TeacherAssignmentDetail() {
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50">
       <MainNavigation activeId="classes" />
-      <ClassSidebar classId={classId} allowedTabs={["general", "assignment", "students"]} role="Teacher" />
+      <ClassSidebar classId={classId} allowedTabs={["general", "assignment", "students", "teams"]} role="Teacher" />
 
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <div className="sticky top-0 z-20 border-b border-slate-200 bg-white px-5 py-4">
