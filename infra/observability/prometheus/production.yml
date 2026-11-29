@@ -39,7 +39,7 @@ scrape_configs:
       module: [http_2xx]
     static_configs:
       - targets: ["http://gateway/health"]
-        labels: {service: gateway}
+        labels: {service: gateway, probe_module: gateway_http}
       - targets: ["http://user:3001/health/ready"]
         labels: {service: user}
       - targets: ["http://academic-service:3002/api/academic/health/ready"]
@@ -52,6 +52,7 @@ scrape_configs:
         labels: {service: code-execution}
     relabel_configs:
       - {source_labels: [__address__], target_label: __param_target}
+      - {source_labels: [probe_module], regex: '(.+)', target_label: __param_module}
       - {source_labels: [service], target_label: instance}
       - {target_label: __address__, replacement: "blackbox-exporter:9115"}
   - job_name: domrov-postgres

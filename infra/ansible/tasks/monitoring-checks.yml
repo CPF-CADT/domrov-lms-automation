@@ -1,0 +1,75 @@
+---
+- name: Verify Grafana is reachable on VPS 1
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8005/api/health
+    use_proxy: false
+    use_netrc: false
+  register: monitoring_grafana_health
+  until: monitoring_grafana_health.status | default(0) == 200
+  retries: 8
+  delay: 5
+
+- name: Verify monitoring metrics and report collection failures
+  block:
+    - name: Verify Prometheus received each expected monitoring signal
+      community.docker.docker_compose_v2_exec:
+        service: prometheus
+        argv:
+          - wget
+          - -qO-
+          - -T
+          - "5"
+          - "http://127.0.0.1:9090/api/v1/query?query={{ monitoring_query | urlencode | replace('/', '%2F') }}"
+        tty: false
+      changed_when: false
+      register: monitoring_result
+      until: >-
+        monitoring_result is succeeded and
+        (monitoring_result.stdout | from_json).data.result | length > 0 and
+        (monitoring_result.stdout | from_json).data.result[0].value[1] | float == item.expected
+      retries: 10
+      delay: 5
+      loop: "{{ monitoring_signals + readiness_signals }}"
+      loop_control:
+        label: "{{ item.name }}"
+      vars:
+        monitoring_query: "{{ item.query | default(readiness_query) }}"
+        readiness_query: >-
+          sum((probe_success{job="domrov-http",instance="{{ item.name }}"} == 1)
+          and on (instance) (up{job="domrov-http",instance="{{ item.name }}"} == 1))
+        monitoring_services_pattern: "user|academic-service|payment-service|evaluation-service|code-execution"
+        monitoring_signals:
+          - {name: cAdvisor scrape, query: 'sum(up{job="cadvisor"} == 1)', expected: 1}
+          - name: CPU metrics for all five backend services
+            query: 'count(count by (compose_service) (container_cpu_usage_seconds_total{job="cadvisor",compose_service=~"{{ monitoring_services_pattern }}"}))'
+            expected: 5
+          - name: RAM metrics for all five backend services
+            query: 'count(count by (compose_service) (container_memory_working_set_bytes{job="cadvisor",compose_service=~"{{ monitoring_services_pattern }}"}))'
+            expected: 5
+          - name: Network metrics for all five backend services
+            query: 'count(count by (compose_service) (container_network_receive_bytes_total{job="cadvisor",compose_service=~"{{ monitoring_services_pattern }}",interface!="lo"}) and on (compose_service) count by (compose_service) (container_network_transmit_bytes_total{job="cadvisor",compose_service=~"{{ monitoring_services_pattern }}",interface!="lo"}))'
+            expected: 5
+          - {name: PostgreSQL connection, query: 'sum(pg_up{job="domrov-postgres"} == 1)', expected: 1}
+          - {name: RabbitMQ scrape, query: 'sum(up{job="rabbitmq"} == 1)', expected: 1}
+          - {name: OpenTelemetry metrics scrape, query: 'sum(up{job="domrov-otel"} == 1)', expected: 1}
+          - {name: Tempo scrape, query: 'sum(up{job="observability",instance="tempo:3200"} == 1)', expected: 1}
+        readiness_signals:
+          - {name: gateway, expected: 1}
+          - {name: user, expected: 1}
+          - {name: academic-service, expected: 1}
+          - {name: payment-service, expected: 1}
+          - {name: evaluation-service, expected: 1}
+          - {name: code-execution, expected: 1}
+  rescue:
+    - name: Diagnose missing cAdvisor metrics
+      ansible.builtin.import_tasks: cadvisor-diagnostics.yml
+      when: >-
+        (monitoring_result.results | default([]))[:4] | selectattr('failed', 'defined')
+        | selectattr('failed') | list | length > 0
+
+    - name: Report the failed monitoring checks
+      ansible.builtin.fail:
+        msg: >-
+          Monitoring checks failed:
+          {{ monitoring_result.results | default([]) | selectattr('failed', 'defined') | selectattr('failed')
+             | map(attribute='item.name') | join(', ') | default('see the preceding task output', true) }}.

@@ -17,7 +17,6 @@
       PAYMENT: payment_db
       EVALUATION: evaluation_db
       EXECUTION: execution_db
-    compose_profiles: "{{ ['database-metrics'] if domrov_env.POSTGRES_EXPORTER_DSN | default('') else [] }}"
     origin_ca: "{{ domrov_tls_mode | default('letsencrypt') == 'origin-ca' }}"
     cert_dir: "{{ '/etc/nginx/ssl' if origin_ca else '/etc/letsencrypt/live/' ~ app_host }}"
     certificate: "{{ cert_dir ~ ('/domrov.pem' if origin_ca else '/fullchain.pem') }}"
@@ -43,6 +42,16 @@
     - ansible.builtin.import_tasks: tasks/database-tls.yml
     - ansible.builtin.import_tasks: tasks/storage.yml
     - ansible.builtin.import_tasks: tasks/environment.yml
+    - ansible.builtin.import_tasks: tasks/grafana-dashboards.yml
+      tags: [grafana-dashboards, monitoring]
+    - ansible.builtin.import_tasks: tasks/grafana-alerts.yml
+      tags: [grafana-alerts, monitoring]
+    - ansible.builtin.import_tasks: tasks/monitoring.yml
+      tags: [monitoring]
     - ansible.builtin.import_tasks: tasks/deploy.yml
     - ansible.builtin.import_tasks: tasks/https.yml
       tags: [https]
+    - ansible.builtin.import_tasks: tasks/monitoring-checks.yml
+      tags: [monitoring]
+    - ansible.builtin.import_tasks: tasks/cadvisor-diagnostics.yml
+      tags: [never, cadvisor-diagnostics]

@@ -1,0 +1,50 @@
+---
+- name: Configure the default PostgreSQL exporter login
+  when: not (domrov_env.POSTGRES_EXPORTER_DSN | default('') | length)
+  block:
+    - name: Store the generated monitoring password on VPS 2
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}"
+        dest: "{{ postgres_config }}/domrov-monitor-password"
+        owner: root
+        group: root
+        mode: "0600"
+        force: false
+      no_log: true
+      diff: false
+    - name: Read the persistent monitoring password
+      ansible.builtin.slurp:
+        src: "{{ postgres_config }}/domrov-monitor-password"
+      register: postgres_monitor_password
+      no_log: true
+    - name: Create the dedicated monitoring role
+      become_user: postgres
+      community.postgresql.postgresql_user:
+        name: domrov_monitor
+        password: "{{ postgres_monitor_password.content | b64decode }}"
+        role_attr_flags: LOGIN,INHERIT,NOSUPERUSER,NOCREATEDB,NOCREATEROLE,NOREPLICATION,NOBYPASSRLS
+      no_log: true
+    - name: Grant PostgreSQL monitoring privileges
+      become_user: postgres
+      community.postgresql.postgresql_membership:
+        target_roles: [domrov_monitor]
+        groups: [pg_monitor]
+    - name: Grant access to the maintenance database
+      become_user: postgres
+      community.postgresql.postgresql_privs:
+        login_db: postgres
+        type: database
+        objs: postgres
+        roles: domrov_monitor
+        privs: CONNECT
+    - name: Allow monitoring over TLS from VPS 1
+      community.postgresql.postgresql_pg_hba:
+        dest: "{{ postgres_config }}/pg_hba.conf"
+        contype: hostssl
+        databases: postgres
+        users: domrov_monitor
+        address: "{{ app_private_ip }}/32"
+        method: scram-sha-256
+        sort_rules: false
+        backup: true
+      notify: Reload PostgreSQL

@@ -46,7 +46,34 @@ AWS assigns the VPS 1 Elastic IP and Terraform exposes it as `app_public_ip`. Fo
 | [VPS 2](../ansible/vps2.yml) | Installs PostgreSQL 16, manages the five databases and required grants and extensions, and allows TLS traffic only from the app private IP. It preserves the existing login password and certificate. |
 | [VPS 1](../ansible/vps1.yml) | Installs Docker, Compose, Nginx, and Certbot. Verifies a TLS query against every database before app startup, installs the production env and runtime files, imports RabbitMQ topology, runs migrations, starts Compose, and verifies HTTPS including Grafana’s login gate. The setup steps are grouped in [tasks/](../ansible/tasks/). |
 
-The gateway binds to loopback on `8088`. Grafana binds to loopback on `8005`. Code Execution has no published host port. The PostgreSQL exporter remains optional. To enable it, provision a restricted PostgreSQL monitoring login and set `POSTGRES_EXPORTER_DSN` in Vault. Set `OLLAMA_BASE_URL` when AI feedback uses a separate Ollama endpoint.
+The gateway binds to loopback on `8088`. Grafana binds to loopback on `8005`. Code Execution has no published host port. Ansible provisions a dedicated PostgreSQL monitoring login and starts the exporter over private TLS. Set `POSTGRES_EXPORTER_DSN` in Vault to use an existing monitoring login instead. Set `OLLAMA_BASE_URL` when AI feedback uses a separate Ollama endpoint.
+
+### Update monitoring on existing servers
+
+Ansible syncs Grafana provisioning and monitoring configs, recreates the affected monitoring containers, and verifies that Prometheus receives the expected metrics. Run from the repository root using the Terraform state and SSH host keys for the current servers.
+
+```bash
+ansible-playbook -i infra/ansible/inventory.yml infra/ansible/site.yml \
+  --tags monitoring --vault-id prompt -e @infra/ansible/vault.yml \
+  -e "app_public_ip=$(terraform -chdir=infra/terraform output -raw app_public_ip)" \
+  -e "app_private_ip=$(terraform -chdir=infra/terraform output -raw app_private_ip)" \
+  -e "database_private_ip=$(terraform -chdir=infra/terraform output -raw database_private_ip)"
+```
+
+Grafana loads the dashboards automatically. RabbitMQ latency and application traces appear after the corresponding application activity.
+If a cAdvisor check fails, Ansible reports raw CPU samples and Compose labels, the CPU series retained by Prometheus, and recent cAdvisor logs.
+
+### Update Grafana HTTP 500 email alerts
+
+Grafana reuses the User service's SMTP settings from the deployed environment. It evaluates Loki every minute and emails the provisioned DOMROV contact point for completed backend requests returning HTTP 500 in the last five minutes.
+
+```bash
+ansible-playbook -i infra/ansible/inventory.yml infra/ansible/vps1.yml \
+  --limit vps1 --tags grafana-alerts \
+  -e "app_public_ip=$(terraform -chdir=infra/terraform output -raw app_public_ip)"
+```
+
+Run this from the repository root after an initial deployment. The task uses the existing production environment, so it does not prompt for the Vault password. In Grafana, use **Alerting → Contact points → DOMROV HTTP 500 email → Test** to verify delivery.
 
 ## Existing servers and routine releases
 

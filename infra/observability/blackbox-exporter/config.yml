@@ -1,4 +1,10 @@
 modules:
+  gateway_http:
+    prober: http
+    timeout: 4s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
   http_2xx:
     prober: http
     timeout: 4s

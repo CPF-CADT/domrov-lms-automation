@@ -3,6 +3,10 @@
   hosts: app
   gather_facts: false
   tasks:
+    - name: Check monitoring SSH access to VPS 1
+      ansible.builtin.ping:
+      tags: [never, monitoring]
+
     - name: Check the Vault environment mapping
       ansible.builtin.assert:
         that: domrov_env is defined and domrov_env is mapping

@@ -9,7 +9,7 @@
     "domrov",
     "local"
   ],
-  "timezone": "browser",
+  "timezone": "Asia/Phnom_Penh",
   "time": {
     "from": "now-15m",
     "to": "now"

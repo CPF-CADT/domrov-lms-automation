@@ -56,7 +56,6 @@
 - name: Start the production stack including Grafana
   community.docker.docker_compose_v2:
     state: present
-    profiles: "{{ compose_profiles }}"
     pull: missing
     wait: true
     wait_timeout: 240

@@ -9,7 +9,7 @@
     "domrov",
     "local"
   ],
-  "timezone": "browser",
+  "timezone": "Asia/Phnom_Penh",
   "time": {
     "from": "now-15m",
     "to": "now"
@@ -464,7 +464,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "RabbitMQ client and worker p95 latency",
-      "description": "Publish and process duration from instrumented applications.",
+      "description": "Publish and process duration from instrumented applications. This panel needs RabbitMQ activity in the selected time range.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

@@ -89,7 +89,7 @@ domrov_env:
   # EVALUATION_CREDIT_COST: "1"
   # FREE_EVALUATIONS_PER_MONTH: "10"
 
-  # Optional PostgreSQL exporter. Use a dedicated monitoring login.
+  # Optional exporter connection override. Ansible creates a dedicated login by default.
   POSTGRES_EXPORTER_DSN: ""
   # Format: postgresql://monitor:password@private-db-ip:5432/postgres?sslmode=verify-full&sslrootcert=/run/domrov/database-ca.crt
 

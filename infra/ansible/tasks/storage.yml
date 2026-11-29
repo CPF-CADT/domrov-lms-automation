@@ -21,7 +21,7 @@
     group: ubuntu
     mode: "0644"
     directory_mode: "0755"
-  loop: [gateway, rabbitmq, observability]
+  loop: [gateway, rabbitmq]
   register: runtime_config
 - name: Install the production Compose file
   ansible.builtin.copy:
@@ -30,6 +30,7 @@
     owner: ubuntu
     group: ubuntu
     mode: "0644"
+  tags: [monitoring, grafana-alerts]
 - name: Install the GitHub Actions release helper
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../../scripts/deploy-release.py"

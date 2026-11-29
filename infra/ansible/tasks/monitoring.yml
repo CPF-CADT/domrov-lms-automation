@@ -1,0 +1,75 @@
+---
+- name: Sync monitoring and Grafana provisioning files
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../observability/{{ item }}/"
+    dest: "{{ deploy_root }}/infra/observability/{{ item }}/"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+    directory_mode: "0755"
+  loop: [loki, alloy, tempo, otel-collector, blackbox-exporter, prometheus]
+  register: monitoring_config
+
+- name: Configure the exporter connection without rewriting the application environment
+  ansible.builtin.lineinfile:
+    path: "{{ deploy_root }}/.env.production"
+    regexp: '^\s*(?:export\s+)?POSTGRES_EXPORTER_DSN\s*='
+    line: >-
+      POSTGRES_EXPORTER_DSN='{{ exporter_dsn | replace("'", "\\'") }}'
+  vars:
+    configured_dsn: "{{ domrov_env.POSTGRES_EXPORTER_DSN | default('') }}"
+    monitor_userinfo: >-
+      domrov_monitor:{{ hostvars['vps2'].postgres_monitor_password.content | b64decode }}
+    exporter_dsn: >-
+      {{ configured_dsn if configured_dsn else
+      ('postgresql://' ~ monitor_userinfo ~ '@' ~ database_private_ip ~
+      ':5432/postgres?sslmode=verify-full&sslrootcert=/run/domrov/database-ca.crt') }}
+  no_log: true
+  diff: false
+
+- name: Validate production Prometheus configuration
+  ansible.builtin.command:
+    chdir: "{{ deploy_root }}"
+    argv:
+      - docker
+      - compose
+      - --project-name
+      - domrov-prod
+      - --project-directory
+      - "{{ deploy_root }}"
+      - --env-file
+      - .env.production
+      - -f
+      - infra/deploy/compose.prod.yml
+      - run
+      - --rm
+      - --no-deps
+      - -T
+      - --entrypoint
+      - /bin/promtool
+      - prometheus
+      - check
+      - config
+      - /etc/prometheus/production.yml
+  changed_when: false
+
+- name: Apply changed configs to the affected monitoring containers
+  community.docker.docker_compose_v2:
+    services: ["{{ item.item }}"]
+    dependencies: false
+    state: present
+    pull: missing
+    recreate: always
+  loop: "{{ monitoring_config.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.changed
+
+- name: Ensure the monitoring services are running
+  community.docker.docker_compose_v2:
+    services: [loki, alloy, tempo, otel-collector, blackbox-exporter, node-exporter, cadvisor, prometheus, postgres-exporter, grafana]
+    dependencies: false
+    state: present
+    pull: missing
+    wait: true
+    wait_timeout: 120

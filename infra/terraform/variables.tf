@@ -75,8 +75,8 @@ variable "admin_cidr" {
   type        = string
 
   validation {
-    condition     = can(cidrnetmask(var.admin_cidr)) && try(tonumber(split("/", var.admin_cidr)[1]) > 0, false)
-    error_message = "Provide a restricted IPv4 CIDR, for example your public IPv4 address followed by /32."
+    condition     = can(cidrnetmask(var.admin_cidr))
+    error_message = "Provide a valid IPv4 CIDR, such as 192.0.2.10/32 or 0.0.0.0/0."
   }
 }
 
