@@ -88,6 +88,10 @@ This refreshes the five backend image tags from Vault. A normal run preserves th
 
 Pause production CD while applying server configuration so it cannot share writes to the production env or containers. Set `CONFIGURE_ONLY = True` in `up.py` for the first Ansible adoption of the existing servers. The playbook stops if a different stack owns port `8088`. Schedule the transition from the source-built stack and back up PostgreSQL, Academic uploads, payment receipts, RabbitMQ, and frontend releases before switching.
 
-Run Ansible before enabling [VPS CD](../../.github/workflows/_vps-cd.yml) so the [CI release helper](../../scripts/deploy-release.py) is installed on VPS 1. Initial configuration and releases reuse deployment credentials. Set secret rotation separately, since replacing a live database or RabbitMQ credential requires coordinating both sides. After the first deployment, confirm login and a complete authenticated code-submission workflow.
+Run Ansible before enabling [VPS CD](../../.github/workflows/_vps-cd.yml) so the [CI release helper](../../scripts/deploy-release.py) is installed on VPS 1. In GitHub's `production` environment, set `VPS_HOST`, `VPS_USER`, and `VPS_DEPLOY_DIR` as variables and `VPS_SSH_PRIVATE_KEY` and `VPS_SSH_KNOWN_HOSTS` as secrets. Set `DOCKER_USERNAME` and `DOCKERHUB_TOKEN` in the repository's Actions settings for backend CI.
+
+After a successful CI run from a push to `main`, CD deploys the matching Docker image for any of the five backends or the static build for React Client or Admin. GitHub Actions passes the full commit SHA and CI run number automatically. After the first deployment, confirm login and a complete authenticated code-submission workflow.
+
+Set secret rotation separately, since replacing a live database or RabbitMQ credential requires coordinating both sides.
 
 Ansible installs the server packages and configures both hosts after Ubuntu finishes cloud-init. Terraform preserves the recorded user data on existing EC2 instances. For a server still running the source-built stack, keep a copy of its working deployment files and environment for rollback before switching.
