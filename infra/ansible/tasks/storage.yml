@@ -1,0 +1,57 @@
+---
+- name: Create application storage paths
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ deploy_root }}/infra/deploy", owner: ubuntu, group: ubuntu, mode: "0755"}
+    - {path: "{{ deploy_root }}/frontend", owner: ubuntu, group: ubuntu, mode: "0755"}
+    - {path: /var/lib/domrov/payment-files, owner: "1000", group: "1000", mode: "0750"}
+    - {path: /var/lib/domrov/execution, owner: root, group: root, mode: "0750"}
+    - {path: "{{ webroot }}", owner: root, group: root, mode: "0755"}
+
+- name: Install runtime configuration directories
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../{{ item }}/"
+    dest: "{{ deploy_root }}/infra/{{ item }}/"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+    directory_mode: "0755"
+  loop: [gateway, rabbitmq, observability]
+  register: runtime_config
+- name: Install the production Compose file
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../deploy/compose.prod.yml"
+    dest: "{{ deploy_root }}/infra/deploy/compose.prod.yml"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+- name: Install the GitHub Actions release helper
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../scripts/deploy-release.py"
+    dest: "{{ deploy_root }}/deploy-release.py"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+- name: Detect existing frontend builds
+  ansible.builtin.stat:
+    path: "{{ deploy_root }}/frontend/{{ item }}/index.html"
+    follow: true
+  loop: [client, admin]
+  register: frontends
+- name: Install each initial frontend build
+  ansible.builtin.copy:
+    src: "{{ item.build }}/"
+    dest: "{{ deploy_root }}/frontend/{{ item.name }}/"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+    directory_mode: "0755"
+  loop:
+    - {name: client, build: "{{ client_build }}", exists: "{{ frontends.results[0].stat.exists }}"}
+    - {name: admin, build: "{{ admin_build }}", exists: "{{ frontends.results[1].stat.exists }}"}
+  when: not item.exists | bool

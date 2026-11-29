@@ -1,0 +1,42 @@
+---
+- name: Read only the public certificate from VPS 2
+  ansible.builtin.slurp:
+    src: /etc/postgresql/16/main/domrov.crt
+  delegate_to: vps2
+  register: db_certificate
+- name: Detect an existing database trust file
+  ansible.builtin.stat:
+    path: "{{ ca_file }}"
+  register: installed_ca
+- name: Verify the existing certificate has not changed
+  ansible.builtin.slurp:
+    src: "{{ ca_file }}"
+  register: current_ca
+  when: installed_ca.stat.exists
+- name: Require explicit coordination for database certificate changes
+  ansible.builtin.assert:
+    that: not installed_ca.stat.exists or current_ca.content == db_certificate.content
+    fail_msg: The PostgreSQL certificate changed. Complete its coordinated rotation before deploying.
+- name: Install PostgreSQL certificate trust
+  ansible.builtin.copy:
+    content: "{{ db_certificate.content | b64decode }}"
+    dest: "{{ ca_file }}"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+- name: Require an authenticated TLS connection to every database from VPS 1
+  community.postgresql.postgresql_query:
+    login_host: "{{ database_private_ip }}"
+    login_db: "{{ item.value }}"
+    login_user: dev
+    login_password: "{{ domrov_db_password }}"
+    ssl_mode: verify-full
+    ca_cert: "{{ ca_file }}"
+    query: SELECT 1
+  loop: "{{ database_names | dict2items }}"
+  register: db_ping
+  until: db_ping is succeeded
+  retries: 12
+  delay: 5
+  changed_when: false
+  no_log: true

@@ -1,0 +1,189 @@
+---
+- name: Configure PostgreSQL on VPS 2
+  hosts: db
+  become: true
+  gather_facts: false
+  vars:
+    postgres_config: /etc/postgresql/16/main
+    databases: [auth, academic, payment, evaluation, execution]
+  tasks:
+    - name: Wait for VPS 2 SSH through VPS 1
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+    - name: Wait for first boot to finish
+      ansible.builtin.command: timeout 600 cloud-init status --wait
+      changed_when: false
+    - name: Install PostgreSQL and module dependencies
+      ansible.builtin.apt:
+        name: [postgresql-16, postgresql-contrib, python3-psycopg2, python3-cryptography, acl]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Start PostgreSQL 16
+      ansible.builtin.systemd_service:
+        name: postgresql@16-main
+        state: started
+        enabled: true
+
+    - name: Inspect the existing TLS files
+      ansible.builtin.stat:
+        path: "{{ postgres_config }}/{{ item }}"
+      loop: [domrov.key, domrov.crt]
+      register: db_tls
+    - name: Require a matching existing key and certificate pair
+      ansible.builtin.assert:
+        that: db_tls.results[0].stat.exists or not db_tls.results[1].stat.exists
+        fail_msg: The PostgreSQL TLS pair is incomplete. Restore the missing file before deployment.
+    - name: Generate the PostgreSQL key once
+      community.crypto.openssl_privatekey:
+        path: "{{ postgres_config }}/domrov.key"
+        owner: postgres
+        group: postgres
+        mode: "0600"
+        size: 3072
+      when: not db_tls.results[0].stat.exists
+    - name: Build a certificate request for the private IP
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ postgres_config }}/domrov.key"
+        common_name: Domrov PostgreSQL
+        subject_alt_name: ["IP:{{ database_private_ip }}"]
+      register: db_csr
+      when: not db_tls.results[1].stat.exists
+    - name: Generate the PostgreSQL TLS certificate once
+      community.crypto.x509_certificate:
+        path: "{{ postgres_config }}/domrov.crt"
+        privatekey_path: "{{ postgres_config }}/domrov.key"
+        csr_content: "{{ db_csr.csr }}"
+        provider: selfsigned
+        selfsigned_not_after: "+3650d"
+        owner: root
+        group: root
+        mode: "0644"
+      when: not db_tls.results[1].stat.exists
+    - name: Set PostgreSQL listen addresses and TLS configuration
+      ansible.builtin.template:
+        src: postgres.conf.j2
+        dest: "{{ postgres_config }}/conf.d/domrov.conf"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart PostgreSQL
+    - name: Allow the application login over TLS from VPS 1
+      community.postgresql.postgresql_pg_hba:
+        dest: "{{ postgres_config }}/pg_hba.conf"
+        contype: hostssl
+        databases: "{{ databases | map('regex_replace', '$', '_db') | sort | join(',') }}"
+        users: dev
+        address: "{{ app_private_ip }}/32"
+        method: scram-sha-256
+        sort_rules: false
+        backup: true
+      notify: Reload PostgreSQL
+    - name: Apply PostgreSQL configuration before initialization
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check the existing roles and database owners
+      become_user: postgres
+      community.postgresql.postgresql_query:
+        login_db: postgres
+        query: |
+          SELECT EXISTS(SELECT FROM pg_roles WHERE rolname = 'dev') AS dev_exists,
+                 NOT EXISTS (
+                   SELECT FROM pg_roles WHERE rolname IN
+                     ('dev','domrov_auth','domrov_academic','domrov_payment','domrov_evaluation','domrov_execution')
+                     AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls
+                          OR (rolname = 'dev' AND NOT rolcanlogin))
+                 ) AS role_attributes_valid,
+                 NOT EXISTS (
+                   SELECT FROM pg_database WHERE datname IN
+                     ('auth_db','academic_db','payment_db','evaluation_db','execution_db')
+                     AND pg_get_userbyid(datdba) <> 'domrov_' || regexp_replace(datname, '_db$', '')
+                 ) AS database_owners_valid,
+                 EXISTS(SELECT FROM pg_database WHERE datname = 'auth_db') AS auth_exists,
+                 ARRAY(SELECT rolname::text FROM pg_roles) AS existing_roles
+      register: db_state
+      changed_when: false
+    - name: Refuse to rewrite existing database ownership or privileged roles
+      ansible.builtin.assert:
+        that:
+          - db_state.query_result[0].role_attributes_valid
+          - db_state.query_result[0].database_owners_valid
+        fail_msg: PostgreSQL roles or owners differ from the DOMROV layout. Review the existing grants before continuing.
+    - name: Create the shared application login on first setup
+      become_user: postgres
+      community.postgresql.postgresql_user:
+        name: dev
+        password: "{{ domrov_db_password }}"
+        role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE,NOREPLICATION,NOBYPASSRLS
+      no_log: true
+      when: not db_state.query_result[0].dev_exists
+    - name: Verify the existing database credential before other changes
+      community.postgresql.postgresql_query:
+        login_host: 127.0.0.1
+        login_db: "{{ 'auth_db' if db_state.query_result[0].auth_exists else 'postgres' }}"
+        login_user: dev
+        login_password: "{{ domrov_db_password }}"
+        ssl_mode: require
+        query: SELECT 1
+      changed_when: false
+      no_log: true
+    - name: Create missing database owner roles
+      become_user: postgres
+      community.postgresql.postgresql_user:
+        name: "domrov_{{ item }}"
+        role_attr_flags: NOLOGIN
+      loop: "{{ databases }}"
+      when: "('domrov_' ~ item) not in db_state.query_result[0].existing_roles"
+    - name: Create the five databases with their existing owners
+      become_user: postgres
+      community.postgresql.postgresql_db:
+        name: "{{ item }}_db"
+        owner: "domrov_{{ item }}"
+      loop: "{{ databases }}"
+    - name: Apply database owner membership without SET ROLE or delegation
+      become_user: postgres
+      community.postgresql.postgresql_membership:
+        target_roles: [dev]
+        memberships:
+          - groups: ["domrov_{{ item }}"]
+            admin_option: false
+            inherit_option: true
+            set_option: false
+      loop: "{{ databases }}"
+    - name: Allow the application login to connect to each database
+      become_user: postgres
+      community.postgresql.postgresql_privs:
+        login_db: postgres
+        type: database
+        objs: "{{ item }}_db"
+        roles: dev
+        privs: CONNECT
+      loop: "{{ databases }}"
+    - name: Remove public connection privileges from application databases
+      become_user: postgres
+      community.postgresql.postgresql_privs:
+        login_db: postgres
+        type: database
+        objs: "{{ item }}_db"
+        roles: PUBLIC
+        privs: CONNECT
+        state: absent
+      loop: "{{ databases }}"
+    - name: Install the extensions required by application migrations
+      become_user: postgres
+      community.postgresql.postgresql_ext:
+        login_db: "{{ item.database }}"
+        name: "{{ item.extension }}"
+      loop:
+        - {database: auth_db, extension: uuid-ossp}
+        - {database: academic_db, extension: uuid-ossp}
+        - {database: payment_db, extension: pgcrypto}
+  handlers:
+    - name: Restart PostgreSQL
+      ansible.builtin.systemd_service:
+        name: postgresql@16-main
+        state: restarted
+    - name: Reload PostgreSQL
+      ansible.builtin.systemd_service:
+        name: postgresql@16-main
+        state: reloaded

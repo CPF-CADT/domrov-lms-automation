@@ -61,4 +61,4 @@ jobs:
             : "${DOCKER_USERNAME:?Set the same Docker Hub username as CI}"
             export DEMO_IMAGE="docker.io/$DOCKER_USERNAME/$IMAGE:$RELEASE_SHA"
           fi
-          bash infra/deploy/demo.sh "$TARGET" "$PWD/frontend-build"
+          python3 scripts/deploy-demo.py "$TARGET" "$PWD/frontend-build"

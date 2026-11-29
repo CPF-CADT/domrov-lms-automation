@@ -1,0 +1,17 @@
+aws_account_id = "123456789012"
+admin_cidr     = "192.0.2.10/32"
+ssh_key_name = "rag"
+
+# Choose unused addresses in your subnet for a separate environment.
+aws_region             = "ap-southeast-1"
+vpc_cidr               = "10.48.0.0/16"
+subnet_cidr            = "10.48.1.0/24"
+app_private_ip         = "10.48.1.10"
+database_private_ip    = "10.48.1.20"
+app_instance_type      = "c6i.xlarge"
+database_instance_type = "c6i.large"
+
+# Cloudflare zone ID for domrov.me.
+cloudflare_zone_id = "REPLACE_WITH_YOUR_CLOUDFLARE_ZONE_ID"
+# Set in your local terraform.tfvars or export CLOUDFLARE_API_TOKEN.
+# cloudflare_api_token = ""

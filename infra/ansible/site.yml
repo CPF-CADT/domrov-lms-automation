@@ -1,0 +1,83 @@
+---
+- name: Check deployment inputs and the application host
+  hosts: app
+  gather_facts: false
+  tasks:
+    - name: Check the Vault environment mapping
+      ansible.builtin.assert:
+        that: domrov_env is defined and domrov_env is mapping
+        fail_msg: Add the domrov_env mapping to infra/ansible/vault.yml.
+        quiet: true
+
+    - name: Check that the PostgreSQL password is set
+      ansible.builtin.assert:
+        that: domrov_db_password is defined and domrov_db_password is string and (domrov_db_password | trim | length > 0)
+        fail_msg: domrov_db_password in infra/ansible/vault.yml must be a nonempty string.
+        quiet: true
+
+    - name: Check required environment fields
+      ansible.builtin.assert:
+        that: domrov_env[key] is defined and domrov_env[key] is not none and (domrov_env[key] | string | trim | length > 0)
+        fail_msg: "{{ key }} is missing or empty in the Vault domrov_env mapping."
+        quiet: true
+      loop:
+        - DOCKER_REGISTRY
+        - USER_IMAGE_TAG
+        - ACADEMIC_IMAGE_TAG
+        - PAYMENT_IMAGE_TAG
+        - EVALUATION_IMAGE_TAG
+        - CODE_EXECUTION_IMAGE_TAG
+        - JWT_ACCESS_SECRET
+        - JWT_REFRESH_SECRET
+        - SERVICE_AUTH_TOKEN
+        - RABBITMQ_DEFAULT_USER
+        - RABBITMQ_DEFAULT_PASS
+        - RABBITMQ_URL
+        - GRAFANA_ADMIN_PASSWORD
+      loop_control:
+        loop_var: key
+
+    - name: Validate the production dotenv entries
+      ansible.builtin.assert:
+        that:
+          - item.key is match('^[A-Z_][A-Z0-9_]*$')
+          - (item.value | string) is not search('[\r\n]')
+      loop: "{{ domrov_env | dict2items }}"
+      no_log: true
+    - name: Check public hostnames
+      ansible.builtin.assert:
+        that:
+          - public_hosts | unique | length == 4
+          - public_hosts | reject('match', '^[a-z0-9][a-z0-9.-]*\.[a-z][a-z0-9]+$') | list | length == 0
+      vars:
+        public_hosts:
+          - "{{ domrov_app_host | default('domrov.me') }}"
+          - "{{ domrov_admin_host | default('admin.domrov.me') }}"
+          - "{{ domrov_api_host | default('api.domrov.me') }}"
+          - "{{ domrov_grafana_host | default('grafana.domrov.me') }}"
+    - name: Wait for VPS 1 SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+    - name: Wait for VPS 1 cloud-init
+      become: true
+      ansible.builtin.command: timeout 600 cloud-init status --wait
+      changed_when: false
+    - name: Check for an occupied gateway port
+      ansible.builtin.command:
+        argv: [ss, -H, -ltn, "sport = :8088"]
+      register: gateway_listener
+      changed_when: false
+    - name: Check whether the production gateway owns the port
+      become: true
+      ansible.builtin.command:
+        argv: [docker, ps, -q, --filter, "label=com.docker.compose.project=domrov-prod", --filter, "label=com.docker.compose.service=gateway"]
+      register: production_gateway
+      changed_when: false
+      when: gateway_listener.stdout | length > 0
+    - name: Require a scheduled cutover when another stack is live
+      ansible.builtin.assert:
+        that: gateway_listener.stdout | length == 0 or production_gateway.stdout | default('') | length > 0
+        fail_msg: Another deployment owns port 8088. Schedule the cutover before continuing.
+
+- ansible.builtin.import_playbook: vps2.yml
+- ansible.builtin.import_playbook: vps1.yml

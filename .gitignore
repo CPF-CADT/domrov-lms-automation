@@ -37,12 +37,15 @@ lerna-debug.log*
 *.tfstate.backup
 .terraform/
 .terraform.lock.hcl
+!/infra/terraform/.terraform.lock.hcl
 crash.log
 override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
 .terraform.tfvars
+/terraform/**/*.tfvars
+/terraform/**/*.tfplan
 *.tfvars.json
 infrastructure/.db_password
 
@@ -88,3 +91,6 @@ infrastructure/.db_password
 /AGENTS.md
 /deployment/database-ca.crt
 /deployment/github-actions-key.pub
+/infra/deploy/source/database-ca.crt
+/infra/deploy/source/github-actions-key.pub
+/infra/ansible/vault.yml

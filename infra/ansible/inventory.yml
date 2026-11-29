@@ -1,0 +1,23 @@
+---
+# up.py passes the Terraform IP addresses and the local SSH key path.
+all:
+  vars:
+    ansible_user: ubuntu
+    ansible_ssh_private_key_file: "{{ domrov_ssh_key_file | default(lookup('ansible.builtin.env', 'HOME') ~ '/.ssh/rag.pem') }}"
+    domrov_ssh_host_key_option: "{{ '-o StrictHostKeyChecking=accept-new' if allow_new_ssh_host_keys | default(false) else '-o StrictHostKeyChecking=yes' }}"
+  children:
+    app:
+      hosts:
+        vps1:
+          ansible_host: "{{ app_public_ip }}"
+          ansible_ssh_common_args: "-o IdentitiesOnly=yes {{ domrov_ssh_host_key_option }}"
+    db:
+      hosts:
+        vps2:
+          ansible_host: "{{ database_private_ip }}"
+          ansible_ssh_common_args: >-
+            -o IdentitiesOnly=yes {{ domrov_ssh_host_key_option }}
+            -o ProxyCommand={{ jump_command | quote }}
+          jump_command: >-
+            ssh -i {{ ansible_ssh_private_key_file | quote }} -o IdentitiesOnly=yes
+            {{ domrov_ssh_host_key_option }} -W %h:%p {{ ansible_user }}@{{ app_public_ip }}

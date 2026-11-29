@@ -1,0 +1,48 @@
+---
+- name: Deploy DOMROV on VPS 1
+  hosts: app
+  become: true
+  gather_facts: false
+  vars:
+    deploy_root: /srv/domrov
+    app_host: "{{ domrov_app_host | default('domrov.me') }}"
+    admin_host: "{{ domrov_admin_host | default('admin.domrov.me') }}"
+    api_host: "{{ domrov_api_host | default('api.domrov.me') }}"
+    grafana_host: "{{ domrov_grafana_host | default('grafana.domrov.me') }}"
+    public_hosts: ["{{ app_host }}", "{{ admin_host }}", "{{ api_host }}", "{{ grafana_host }}"]
+    ca_file: "{{ deploy_root }}/database-ca.crt"
+    database_names:
+      USER: auth_db
+      ACADEMIC: academic_db
+      PAYMENT: payment_db
+      EVALUATION: evaluation_db
+      EXECUTION: execution_db
+    compose_profiles: "{{ ['database-metrics'] if domrov_env.POSTGRES_EXPORTER_DSN | default('') else [] }}"
+    origin_ca: "{{ domrov_tls_mode | default('letsencrypt') == 'origin-ca' }}"
+    cert_dir: "{{ '/etc/nginx/ssl' if origin_ca else '/etc/letsencrypt/live/' ~ app_host }}"
+    certificate: "{{ cert_dir ~ ('/domrov.pem' if origin_ca else '/fullchain.pem') }}"
+    certificate_key: "{{ cert_dir ~ ('/domrov.key' if origin_ca else '/privkey.pem') }}"
+    webroot: /var/www/domrov-acme
+    nginx_site: /etc/nginx/sites-available/domrov
+    nginx_enabled: /etc/nginx/sites-enabled/domrov
+  environment:
+    DOCKER_CONFIG: /home/ubuntu/.docker
+  module_defaults:
+    community.docker.docker_compose_v2:
+      project_src: "{{ deploy_root }}"
+      project_name: domrov-prod
+      files: [infra/deploy/compose.prod.yml]
+      env_files: [.env.production]
+    community.docker.docker_compose_v2_exec:
+      project_src: "{{ deploy_root }}"
+      project_name: domrov-prod
+      files: [infra/deploy/compose.prod.yml]
+      env_files: [.env.production]
+  tasks:
+    - ansible.builtin.import_tasks: tasks/install.yml
+    - ansible.builtin.import_tasks: tasks/database-tls.yml
+    - ansible.builtin.import_tasks: tasks/storage.yml
+    - ansible.builtin.import_tasks: tasks/environment.yml
+    - ansible.builtin.import_tasks: tasks/deploy.yml
+    - ansible.builtin.import_tasks: tasks/https.yml
+      tags: [https]

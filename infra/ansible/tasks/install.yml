@@ -1,0 +1,57 @@
+---
+- name: Install Nginx, Certbot, and module dependencies
+  ansible.builtin.apt:
+    name: [ca-certificates, nginx, certbot, python3-psycopg2, python3-cryptography, acl]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: Create the Docker repository key directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+- name: Install the Docker repository key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+    force: false
+- name: Configure the Docker package repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/docker.sources
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://download.docker.com/linux/ubuntu
+      Suites: noble
+      Components: stable
+      Signed-By: /etc/apt/keyrings/docker.asc
+  register: docker_repo
+- name: Install Docker and Compose
+  ansible.builtin.apt:
+    name: [docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin, docker-buildx-plugin]
+    state: present
+    update_cache: "{{ docker_repo.changed }}"
+- name: Enable the web and container services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [docker, nginx]
+- name: Give the deployment user access to Docker
+  ansible.builtin.user:
+    name: ubuntu
+    groups: docker
+    append: true
+
+- name: Reconnect so the deployment user picks up Docker group membership
+  ansible.builtin.meta: reset_connection
+  tags: [dockerhub]
+
+- name: Create the deployment directory
+  ansible.builtin.file:
+    path: "{{ deploy_root }}"
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"

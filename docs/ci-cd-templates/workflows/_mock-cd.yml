@@ -13,7 +13,7 @@ on:
         type: string
       compose_file:
         type: string
-        default: compose.prod.yml
+        default: infra/deploy/compose.prod.yml
 
 permissions:
   contents: read
@@ -37,5 +37,5 @@ jobs:
           echo "Mock SSH to the deployment host"
           printf 'Run from the deployment directory after acquiring the host deployment lock:\n'
           printf 'Release: set %s=%s in .env.production, preserving all other tags.\n' "$TAG_KEY" "$RELEASE_SHA"
-          printf 'docker compose --env-file .env.production -f %s pull %s\n' "$COMPOSE_FILE" "$SERVICE"
-          printf 'docker compose --env-file .env.production -f %s up -d --no-deps --no-build --wait %s\n' "$COMPOSE_FILE" "$SERVICE"
+          printf 'docker compose --project-directory . --env-file .env.production -f %s pull %s\n' "$COMPOSE_FILE" "$SERVICE"
+          printf 'docker compose --project-directory . --env-file .env.production -f %s up -d --no-deps --no-build --wait %s\n' "$COMPOSE_FILE" "$SERVICE"

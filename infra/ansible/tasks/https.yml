@@ -1,0 +1,245 @@
+---
+- name: Wait for public DNS before requesting HTTPS
+  ansible.builtin.command:
+    argv: [getent, ahostsv4, "{{ item }}"]
+  loop: "{{ public_hosts }}"
+  register: public_dns
+  until: public_dns.rc == 0
+  retries: 24
+  delay: 5
+  changed_when: false
+
+- name: Wait for Grafana on loopback
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8005/api/health
+    use_proxy: false
+    status_code: 200
+  register: grafana_ready
+  until: grafana_ready is succeeded
+  retries: 12
+  delay: 5
+
+- name: Confirm Grafana denies unauthenticated access before publishing
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8005/api/user
+    use_proxy: false
+    use_netrc: false
+    follow_redirects: none
+    status_code: 401
+
+- name: Record the existing Nginx site
+  ansible.builtin.stat:
+    path: "{{ nginx_site }}"
+  register: prior_site
+- name: Record the enabled Nginx link
+  ansible.builtin.stat:
+    path: "{{ nginx_enabled }}"
+    follow: false
+  register: prior_enabled
+- name: Require a managed site path
+  ansible.builtin.assert:
+    that:
+      - not prior_site.stat.exists or prior_site.stat.isreg
+      - not prior_enabled.stat.exists or (prior_enabled.stat.islnk and prior_enabled.stat.lnk_source == nginx_site)
+    fail_msg: The Nginx site paths are already in use. Review the current configuration first.
+- name: Read the existing site for rollback
+  ansible.builtin.slurp:
+    src: "{{ nginx_site }}"
+  register: previous_site
+  when: prior_site.stat.exists
+- name: Check that the existing site belongs to DOMROV
+  ansible.builtin.assert:
+    that: "'# Managed by Domrov' in (previous_site.content | b64decode)"
+  when: prior_site.stat.exists
+
+- name: Check whether a certificate is already installed
+  ansible.builtin.stat:
+    path: "{{ certificate }}"
+    follow: true
+  register: prior_certificate
+- name: Check whether the origin certificate key is installed
+  ansible.builtin.stat:
+    path: "{{ certificate_key }}"
+    follow: true
+    get_checksum: false
+    get_mime: false
+  register: origin_key
+  when: origin_ca
+- name: Install the local Cloudflare origin pair when VPS 1 has neither file
+  ansible.builtin.include_tasks:
+    file: origin-certificate.yml
+    apply:
+      tags: [https]
+  when: origin_ca and not prior_certificate.stat.exists and not origin_key.stat.exists
+
+- name: Check the installed Cloudflare origin pair
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: true
+    get_checksum: false
+    get_mime: false
+  loop: ["{{ certificate }}", "{{ certificate_key }}"]
+  register: origin_pair
+  when: origin_ca
+- name: Require both Cloudflare origin files in origin mode
+  ansible.builtin.assert:
+    that:
+      - item.stat.isreg | default(false)
+      - item.stat.size | default(0) > 0
+    fail_msg: Put the matching certificate and key in infra/certificates/ or install both on VPS 1.
+  loop: "{{ origin_pair.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: origin_ca
+
+- name: Publish and verify the Nginx site
+  block:
+    - name: Install the initial HTTP challenge site when needed
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: "{{ nginx_site }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        nginx_tls: false
+      when: not origin_ca and not prior_certificate.stat.exists
+    - name: Enable the site
+      ansible.builtin.file:
+        path: "{{ nginx_enabled }}"
+        src: "{{ nginx_site }}"
+        state: link
+    - name: Validate the HTTP challenge configuration
+      ansible.builtin.command: nginx -t
+      register: nginx_http
+      changed_when: false
+      failed_when: nginx_http.rc != 0 or 'conflicting server name' in nginx_http.stderr
+      when: not origin_ca and not prior_certificate.stat.exists
+    - name: Reload Nginx for the first ACME challenge
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
+      when: not origin_ca and not prior_certificate.stat.exists
+    - name: Issue or reuse the public certificate
+      ansible.builtin.command:
+        argv: "{{ ['certbot', 'certonly', '--webroot', '-w', webroot, '--non-interactive', '--agree-tos', '--expand', '--keep-until-expiring', '--cert-name', app_host] + (['--email', domrov_certbot_email] if domrov_certbot_email | default('') else ['--register-unsafely-without-email']) + ['-d', app_host, '-d', admin_host, '-d', api_host, '-d', grafana_host] }}"
+      register: certbot
+      changed_when: "'Successfully received certificate' in certbot.stdout"
+      when: not origin_ca
+    - name: Verify the certificate covers the four deployment hostnames
+      community.crypto.x509_certificate_info:
+        path: "{{ certificate }}"
+        valid_at:
+          tomorrow: "+1d"
+      register: tls_info
+    - name: Require a certificate that is valid for at least one more day
+      ansible.builtin.assert:
+        that: tls_info.valid_at.tomorrow
+    - name: Check exact names and one-label certificate wildcards
+      ansible.builtin.assert:
+        that: >-
+          ('DNS:' ~ item) in certificate_names or
+          ('DNS:*.' ~ item.split('.', 1)[1]) in certificate_names
+        fail_msg: "The certificate does not cover {{ item }}."
+      vars:
+        certificate_names: "{{ tls_info.subject_alt_name | default([]) }}"
+      loop: "{{ public_hosts }}"
+    - name: Install the HTTPS site and redirect
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: "{{ nginx_site }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        nginx_tls: true
+      register: published_site
+    - name: Validate the complete Nginx configuration
+      ansible.builtin.command: nginx -t
+      register: nginx_https
+      changed_when: false
+      failed_when: nginx_https.rc != 0 or 'conflicting server name' in nginx_https.stderr
+    - name: Reload only when the site, link, or certificate changed
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
+      when: published_site.changed or not prior_enabled.stat.exists or certbot.changed | default(false)
+    - name: Verify the public HTTPS services
+      ansible.builtin.uri:
+        url: "https://{{ item.host }}{{ item.path }}"
+        status_code: "{{ item.status }}"
+        follow_redirects: none
+        use_netrc: false
+        return_content: true
+      loop:
+        - {host: "{{ app_host }}", path: "/", status: 200}
+        - {host: "{{ admin_host }}", path: "/", status: 200}
+        - {host: "{{ api_host }}", path: "/health", status: 200}
+        - {host: "{{ api_host }}", path: "/api/academic/health/ready", status: 200}
+        - {host: "{{ grafana_host }}", path: "/login", status: 200}
+        - {host: "{{ app_host }}", path: "/runtime-config.js", status: 200}
+        - {host: "{{ grafana_host }}", path: "/api/user", status: 401}
+      delegate_to: localhost
+      become: false
+      register: https_probe
+      until: https_probe is succeeded
+      retries: 6
+      delay: 5
+    - name: Verify database readiness and frontend runtime settings
+      ansible.builtin.assert:
+        that:
+          - https_probe.results[3].json.database == 'connected'
+          - ('https://' ~ api_host) in https_probe.results[5].content
+  rescue:
+    - name: Restore the previous Nginx site
+      ansible.builtin.copy:
+        content: "{{ previous_site.content | b64decode }}"
+        dest: "{{ nginx_site }}"
+        owner: "{{ prior_site.stat.uid }}"
+        group: "{{ prior_site.stat.gid }}"
+        mode: "{{ prior_site.stat.mode }}"
+      when: prior_site.stat.exists
+    - name: Remove the new Nginx link when it did not exist before
+      ansible.builtin.file:
+        path: "{{ nginx_enabled }}"
+        state: absent
+      when: not prior_enabled.stat.exists
+    - name: Remove the new site when it did not exist before
+      ansible.builtin.file:
+        path: "{{ nginx_site }}"
+        state: absent
+      when: not prior_site.stat.exists
+    - name: Validate the restored Nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+    - name: Reload the restored Nginx configuration
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
+    - name: Report that HTTPS could not be verified
+      ansible.builtin.fail:
+        msg: "HTTPS deployment failed at {{ ansible_failed_task.name }}. The prior Nginx configuration was restored."
+
+- name: Configure automatic renewal for the Let's Encrypt certificate
+  when: not origin_ca
+  block:
+    - name: Create the Certbot service override directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/certbot.service.d
+        state: directory
+        mode: "0755"
+    - name: Reload Nginx on successful automatic renewals
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/certbot.service.d/domrov.conf
+        mode: "0644"
+        content: |
+          [Service]
+          ExecStart=
+          ExecStart=/usr/bin/certbot -q renew --deploy-hook "/usr/bin/systemctl reload nginx"
+      register: renewal_service
+    - name: Enable the certificate renewal timer
+      ansible.builtin.systemd_service:
+        name: certbot.timer
+        enabled: true
+        state: started
+        daemon_reload: "{{ renewal_service.changed }}"

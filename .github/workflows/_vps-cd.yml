@@ -69,7 +69,7 @@ jobs:
           ssh_cmd=(ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes
                    -o ConnectTimeout=15 -o StrictHostKeyChecking=yes
                    -o UserKnownHostsFile="$ssh_dir/known_hosts" "$VPS_USER@$VPS_HOST")
-          remote="cd '$VPS_DEPLOY_DIR' && bash infra/deploy/release.sh '$TARGET' '$RELEASE_SHA' '$CI_RUN_NUMBER'"
+          remote="cd '$VPS_DEPLOY_DIR' && python3 deploy-release.py '$TARGET' '$RELEASE_SHA' '$CI_RUN_NUMBER'"
           if [[ -n "$FRONTEND_ARTIFACT" ]]; then
             test -s frontend-build/index.html
             tar -C frontend-build -cf - . | "${ssh_cmd[@]}" "$remote"
