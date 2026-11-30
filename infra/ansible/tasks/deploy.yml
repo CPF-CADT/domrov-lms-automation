@@ -1,0 +1,70 @@
+---
+- name: Cache code-runner images
+  community.docker.docker_image:
+    name: "{{ item }}"
+    source: pull
+  loop: ["python:3.12-alpine", "node:22-alpine", "gcc:14", "eclipse-temurin:21-jdk"]
+- name: Start RabbitMQ and wait for health
+  community.docker.docker_compose_v2:
+    services: [rabbitmq]
+    state: present
+    pull: missing
+    wait: true
+    wait_timeout: 180
+- name: Import the RabbitMQ topology
+  community.docker.docker_compose_v2_exec:
+    service: rabbitmq
+    argv: [rabbitmqctl, import_definitions, /etc/rabbitmq/definitions.json]
+    tty: false
+  changed_when: false
+- name: Pull the CI images needed for database migrations
+  community.docker.docker_compose_v2_pull:
+    project_src: "{{ deploy_root }}"
+    project_name: domrov-prod
+    files: [infra/deploy/compose.prod.yml]
+    env_files: [.env.production]
+    services: [user, academic-service]
+    policy: missing
+- name: Apply pending application migrations
+  ansible.builtin.command:
+    chdir: "{{ deploy_root }}"
+    argv:
+      - docker
+      - compose
+      - --project-directory
+      - "{{ deploy_root }}"
+      - --project-name
+      - domrov-prod
+      - --env-file
+      - .env.production
+      - -f
+      - infra/deploy/compose.prod.yml
+      - run
+      - --rm
+      - --no-deps
+      - -T
+      - "{{ item }}"
+      - npm
+      - run
+      - migration:run
+  loop: [user, academic-service]
+  register: migration_result
+  changed_when:
+    - migration_result.rc == 0
+    - "'No migrations are pending' not in migration_result.stdout"
+  no_log: true
+- name: Start the production stack including Grafana
+  community.docker.docker_compose_v2:
+    state: present
+    pull: missing
+    wait: true
+    wait_timeout: 240
+- name: Reload the container gateway when its bound configuration changed
+  community.docker.docker_compose_v2:
+    services: [gateway]
+    dependencies: false
+    recreate: always
+    pull: never
+    wait: true
+    wait_timeout: 120
+  when: runtime_config.results[0].changed

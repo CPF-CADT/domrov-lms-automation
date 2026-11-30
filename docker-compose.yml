@@ -488,7 +488,7 @@ services:
     image: grafana/loki:latest
     command: -config.file=/etc/loki/config.yml
     volumes:
-      - ./observability/loki/config.yml:/etc/loki/config.yml:ro
+      - ./infra/observability/loki/config.yml:/etc/loki/config.yml:ro
       - loki_data:/loki
 
   alloy:
@@ -502,7 +502,7 @@ services:
     environment:
       COMPOSE_PROJECT_NAME: "${COMPOSE_PROJECT_NAME:-domrov}"
     volumes:
-      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ./infra/observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy_data:/var/lib/alloy/data
     depends_on:
@@ -514,7 +514,7 @@ services:
     image: grafana/tempo:2.10.8
     command: -config.file=/etc/tempo/config.yml
     volumes:
-      - ./observability/tempo/config.yml:/etc/tempo/config.yml:ro
+      - ./infra/observability/tempo/config.yml:/etc/tempo/config.yml:ro
       - tempo_data:/var/tempo
 
   otel-collector:
@@ -522,7 +522,7 @@ services:
     image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.166.0
     command: --config=/etc/otelcol-contrib/config.yml
     volumes:
-      - ./observability/otel-collector/config.yml:/etc/otelcol-contrib/config.yml:ro
+      - ./infra/observability/otel-collector/config.yml:/etc/otelcol-contrib/config.yml:ro
     depends_on:
       - tempo
 
@@ -577,7 +577,7 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
-      - ./observability/prometheus:/etc/prometheus:ro
+      - ./infra/observability/prometheus:/etc/prometheus:ro
       - prometheus_data:/prometheus
     configs:
       - source: cadvisor_targets
@@ -588,7 +588,7 @@ services:
     image: quay.io/prometheuscommunity/postgres-exporter:latest
     command: --config.file=/etc/postgres-exporter/config.yml
     volumes:
-      - ./observability/postgres-exporter/config.yml:/etc/postgres-exporter/config.yml:ro
+      - ./infra/observability/postgres-exporter/config.yml:/etc/postgres-exporter/config.yml:ro
 
   # Visualization
   grafana:
@@ -602,8 +602,9 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "false"
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./infra/observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./infra/observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - loki
       - tempo
@@ -614,7 +615,7 @@ services:
     image: prom/blackbox-exporter:v0.28.0
     command: ["--config.file=/etc/blackbox-exporter/config.yml"]
     volumes:
-      - ./observability/blackbox-exporter/config.yml:/etc/blackbox-exporter/config.yml:ro
+      - ./infra/observability/blackbox-exporter/config.yml:/etc/blackbox-exporter/config.yml:ro
 
 configs:
   cadvisor_targets:

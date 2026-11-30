@@ -1,0 +1,5 @@
+listen_addresses = '127.0.0.1,{{ database_private_ip }}'
+password_encryption = 'scram-sha-256'
+ssl = on
+ssl_cert_file = '/etc/postgresql/16/main/domrov.crt'
+ssl_key_file = '/etc/postgresql/16/main/domrov.key'

@@ -5,22 +5,27 @@ import os
 from pathlib import Path
 import stat
 import subprocess
+import sys
 import tarfile
 import tempfile
 
 
-RELEASE_SCRIPT = Path(__file__).resolve().parents[1] / "infra/deploy/release.sh"
+RELEASE_SCRIPT = Path(__file__).resolve().parents[1] / "scripts/deploy-release.py"
 SHA = "a" * 40
 BACKENDS = {
     "user": "USER_IMAGE_TAG",
     "academic-service": "ACADEMIC_IMAGE_TAG",
     "payment-service": "PAYMENT_IMAGE_TAG",
     "evaluation-service": "EVALUATION_IMAGE_TAG",
+    "code-execution": "CODE_EXECUTION_IMAGE_TAG",
 }
 
 DOCKER_STUB = """#!/usr/bin/env bash
 set -euo pipefail
-[[ $1 == compose && $2 == --env-file && $4 == -f && $5 == compose.prod.yml ]]
+[[ $1 == compose && $2 == --project-directory && $3 == . ]]
+shift 2
+compose_file=$5
+[[ $2 == --env-file && $4 == -f && $compose_file == "${EXPECTED_COMPOSE_FILE:-infra/deploy/compose.prod.yml}" ]]
 grep -qx 'DEMO_SECRET=local-test-value' "$3"
 printf '%s\\n' "${*:6}" >> compose.calls
 case "$6" in
@@ -81,7 +86,7 @@ else:
 
         def deploy(target, run_number=2, *, archive=b"", fail=None):
             result = subprocess.run(
-                ["bash", str(RELEASE_SCRIPT), target, SHA, str(run_number)],
+                [sys.executable, str(RELEASE_SCRIPT), target, SHA, str(run_number)],
                 input=archive, cwd=work, env=env | ({fail: "1"} if fail else {}),
                 capture_output=True,
             )
@@ -90,9 +95,15 @@ else:
             )
 
         calls = work / "compose.calls"
+        env["EXPECTED_COMPOSE_FILE"] = "compose.prod.yml"
         deploy("payment-service", fail="FAIL_ROLLOUT")
         assert config.read_text() == expected
         assert not (work / ".deploy-state/payment-service").exists()
+
+        compose_file = work / "infra/deploy/compose.prod.yml"
+        compose_file.parent.mkdir(parents=True)
+        compose_file.touch()
+        env.pop("EXPECTED_COMPOSE_FILE")
 
         for target, tag_key in BACKENDS.items():
             calls.write_text("")

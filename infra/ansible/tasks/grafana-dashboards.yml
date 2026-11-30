@@ -1,0 +1,9 @@
+---
+- name: Sync the Grafana dashboard files
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../observability/grafana/dashboards/"
+    dest: "{{ deploy_root }}/infra/observability/grafana/dashboards/"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+    directory_mode: "0755"

@@ -1,0 +1,63 @@
+---
+- name: Count raw CPU metrics and inspect Docker Compose labels from cAdvisor
+  community.docker.docker_compose_v2_exec:
+    service: prometheus
+    argv:
+      - sh
+      - -ec
+      - |
+        metrics=$(wget -qO- -T 5 http://cadvisor:8080/metrics)
+        printf '%s\n' "$metrics" | awk '
+          /^container_cpu_usage_seconds_total[{ ]/ {
+            samples++
+            if (match($0, /container_label_com_docker_compose_project="[^"]+"/))
+              project = substr($0, RSTART, RLENGTH)
+            else
+              project = "(project label missing)"
+            if (match($0, /container_label_com_docker_compose_service="[^"]+"/))
+              service = substr($0, RSTART, RLENGTH)
+            else
+              service = "(service label missing)"
+            groups[project " " service]++
+          }
+          END {
+            print "Raw CPU samples:", samples + 0
+            for (group in groups) print groups[group], group
+          }'
+    tty: false
+  register: cadvisor_raw_cpu
+  changed_when: false
+  failed_when: false
+
+- name: Check which CPU series Prometheus retained
+  community.docker.docker_compose_v2_exec:
+    service: prometheus
+    argv:
+      - /bin/promtool
+      - query
+      - instant
+      - http://127.0.0.1:9090
+      - 'count by (compose_project, compose_service) (container_cpu_usage_seconds_total{job="cadvisor"})'
+    tty: false
+  register: cadvisor_scraped_cpu
+  changed_when: false
+  failed_when: false
+
+- name: Read recent cAdvisor container logs
+  ansible.builtin.command:
+    argv:
+      - docker
+      - logs
+      - --tail
+      - "30"
+      - domrov-prod-cadvisor-1
+  register: cadvisor_logs
+  changed_when: false
+  failed_when: false
+
+- name: Report cAdvisor collection and scrape results
+  ansible.builtin.debug:
+    msg:
+      raw_cpu: "{{ cadvisor_raw_cpu.stdout_lines | default([]) or cadvisor_raw_cpu.stderr_lines | default([]) }}"
+      prometheus_cpu: "{{ cadvisor_scraped_cpu.stdout_lines | default([]) or cadvisor_scraped_cpu.stderr_lines | default([]) }}"
+      cadvisor_logs: "{{ cadvisor_logs.stdout_lines + cadvisor_logs.stderr_lines }}"

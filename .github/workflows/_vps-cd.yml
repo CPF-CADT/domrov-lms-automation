@@ -18,6 +18,11 @@ on:
       run_number:
         required: true
         type: string
+    secrets:
+      VPS_SSH_PRIVATE_KEY:
+        required: true
+      VPS_SSH_KNOWN_HOSTS:
+        required: true
 
 permissions:
   actions: read
@@ -50,11 +55,23 @@ jobs:
           FRONTEND_ARTIFACT: ${{ inputs.artifact }}
         run: |
           set -euo pipefail
-          if [[ ! "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ||
-                ! "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ||
-                ! "$VPS_DEPLOY_DIR" =~ ^/[a-zA-Z0-9_./-]+$ ||
-                -z "$VPS_SSH_PRIVATE_KEY" || -z "$VPS_SSH_KNOWN_HOSTS" ]]; then
-            echo "::error::Set the VPS variables and SSH secrets in the production environment."
+          for setting in VPS_HOST VPS_USER VPS_DEPLOY_DIR VPS_SSH_PRIVATE_KEY VPS_SSH_KNOWN_HOSTS; do
+            if [[ -z "${!setting}" ]]; then
+              echo "::error::$setting is empty. Set it in the GitHub production environment."
+              exit 1
+            fi
+          done
+
+          if [[ ! "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]; then
+            echo "::error::VPS_HOST must contain only an IP address or hostname."
+            exit 1
+          fi
+          if [[ ! "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+            echo "::error::VPS_USER must be a Linux username such as ubuntu."
+            exit 1
+          fi
+          if [[ ! "$VPS_DEPLOY_DIR" =~ ^/[a-zA-Z0-9_./-]+$ ]]; then
+            echo "::error::VPS_DEPLOY_DIR must be an absolute path such as /srv/domrov."
             exit 1
           fi
           [[ "$TARGET" =~ ^[a-z][a-z-]*$ && "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ &&
@@ -69,7 +86,7 @@ jobs:
           ssh_cmd=(ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes
                    -o ConnectTimeout=15 -o StrictHostKeyChecking=yes
                    -o UserKnownHostsFile="$ssh_dir/known_hosts" "$VPS_USER@$VPS_HOST")
-          remote="cd '$VPS_DEPLOY_DIR' && bash infra/deploy/release.sh '$TARGET' '$RELEASE_SHA' '$CI_RUN_NUMBER'"
+          remote="cd '$VPS_DEPLOY_DIR' && python3 deploy-release.py '$TARGET' '$RELEASE_SHA' '$CI_RUN_NUMBER'"
           if [[ -n "$FRONTEND_ARTIFACT" ]]; then
             test -s frontend-build/index.html
             tar -C frontend-build -cf - . | "${ssh_cmd[@]}" "$remote"

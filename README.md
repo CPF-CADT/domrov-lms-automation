@@ -288,7 +288,7 @@ domrov-lms-automation/
 │   ├── admin/                     # Admin Dashboard (React)
 │   ├── code_eval/                 # Code Evaluation Engine (Python)
 │   └── shared/                    # Shared Code & APIs
-├── infrastructure/                # AWS Cloud Setup (Terraform)
+├── infra/                          # Deployment, Terraform, and networking
 ├── .github/                       # CI/CD & Automation
 
 ```
@@ -356,22 +356,9 @@ domrov-lms-automation/
 
 ---
 
-### **`infrastructure/`** - Cloud Infrastructure ☁️
+### **`infra/terraform/`** - Cloud Infrastructure ☁️
 **Purpose:** Production deployment on AWS using Infrastructure-as-Code  
-**Tech:** Terraform, AWS services, Cloudflare DNS  
-
-**AWS Services Managed:**
-| Service | Purpose |
-|---------|---------|
-| **VPC** | Virtual networking & security |
-| **EC2 + ASG** | Compute instances with auto-scaling |
-| **RDS PostgreSQL** | Multi-AZ relational database |
-| **Application Load Balancer** | Request distribution & SSL |
-| **S3** | File storage (submissions, resources) |
-| **CloudFront** | CDN for static assets |
-| **CloudWatch** | Logging, monitoring, alerts |
-| **IAM** | Access control & security |
-| **Cloudflare** | DNS, DDoS protection, SSL/TLS |
+Terraform provisions the VPC, security groups, an Elastic IP, and two EC2 instances in Singapore. The app instance runs Docker Compose behind Nginx. The database instance runs PostgreSQL 16. See the [AWS deployment guide](infra/deploy/README.md) for provisioning, Cloudflare DNS, and HTTPS setup.
 
 ---
 
@@ -453,7 +440,7 @@ Both frontends use the gateway URL resolved from `GATEWAY_PORT` or `API_BASE_URL
 
 To manage local development secrets centrally, follow the [local Infisical setup](docs/infisical.md).
 
-For the two-VPS deployment with prebuilt images, see the [production Compose guide](docs/production-compose.md).
+For the two-VPS deployment with prebuilt images, see the [production Compose guide](infra/deploy/README.md).
 
 ## Additional Documentation
 
