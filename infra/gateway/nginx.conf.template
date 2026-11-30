@@ -126,6 +126,7 @@ http {
     location ^~ /evaluations { proxy_pass http://evaluation_service; }
     location ^~ /user-ai { proxy_pass http://evaluation_service; }
     location ^~ /execution-runs/ { rewrite ^/execution-runs/(.*)$ /executions/$1 break; proxy_pass http://execution_service; }
+    location ^~ /execution-runs { rewrite ^/execution-runs/?$ /executions break; proxy_pass http://execution_service; }
     location ^~ /executions { rewrite ^/executions(/|$)(.*)$ /api/academic/executions$1$2 break; proxy_pass http://academic_service; }
 
     location ^~ /notifications { proxy_pass http://user_service; }

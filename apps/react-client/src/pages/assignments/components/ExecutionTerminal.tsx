@@ -13,6 +13,27 @@ const languageCommands: Record<string, string> = {
   cpp: 'g++ main.cpp -o main && ./main', java: 'javac Main.java && java Main',
 };
 
+function languageForFiles(files: ExecutionProjectFile[]): string | null {
+  const path = files[0]?.path.toLowerCase() ?? '';
+  if (/\.cpp$|\.cc$|\.cxx$/.test(path)) return 'cpp';
+  if (/\.c$/.test(path)) return 'c';
+  if (/\.py$/.test(path)) return 'python';
+  if (/\.js$|\.mjs$|\.cjs$/.test(path)) return 'node';
+  if (/\.java$/.test(path)) return 'java';
+  return null;
+}
+
+function commandForFiles(language: string, files: ExecutionProjectFile[]): string {
+  const source = files.find((file) => /\.(cpp|cc|cxx|c|py|js|mjs|cjs|java)$/i.test(file.path))?.path;
+  if (!source) return languageCommands[language] ?? 'run';
+  if (language === 'cpp') return `g++ ${source} -o program && ./program`;
+  if (language === 'c') return `gcc ${source} -o program && ./program`;
+  if (language === 'python') return `python ${source}`;
+  if (language === 'node') return `node ${source}`;
+  if (language === 'java') return `javac ${source} && java ${source.replace(/\.java$/i, '')}`;
+  return languageCommands[language] ?? 'run';
+}
+
 function resultText(result: ExecutionResult) {
   const output = `${result.stdout ?? ''}${result.stderr ? `${result.stdout ? '\n' : ''}${result.stderr}` : ''}`.trimEnd();
   const lines = [`[${result.status}]`];
@@ -23,6 +44,8 @@ function resultText(result: ExecutionResult) {
 
 export default function ExecutionTerminal({ submissionId, files }: ExecutionTerminalProps) {
   const [language, setLanguage] = useState(() => {
+    const inferred = languageForFiles(files);
+    if (inferred) return inferred;
     if (typeof window === 'undefined') return 'python';
     return window.localStorage.getItem(languageStorageKey) ?? 'python';
   });
@@ -37,6 +60,10 @@ export default function ExecutionTerminal({ submissionId, files }: ExecutionTerm
 
   useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
   useEffect(() => { window.localStorage.setItem(languageStorageKey, language); }, [language]);
+  useEffect(() => {
+    const inferred = languageForFiles(files);
+    if (inferred && inferred !== language) setLanguage(inferred);
+  }, [files, language]);
   useEffect(() => { if (!running) commandInput.current?.focus(); }, [running, entries.length]);
   useEffect(() => {
     const panel = outputPanel.current;
@@ -127,7 +154,7 @@ export default function ExecutionTerminal({ submissionId, files }: ExecutionTerm
     </div>
     <div className="bg-black p-4 font-mono text-xs leading-6" onClick={() => commandInput.current?.focus()}>
       <div ref={outputPanel} className="min-h-32 max-h-72 overflow-auto whitespace-pre-wrap text-slate-300" aria-live="polite">
-        {!entries.length ? <div className="text-slate-500">DOMROV remote terminal{`\n`}Read-only submission workspace{`\n`}{`\n`}Type a command and press Enter. Example:{`\n`}{languageCommands[language]}</div> : null}
+        {!entries.length ? <div className="text-slate-500">DOMROV remote terminal{`\n`}Read-only submission workspace{`\n`}{`\n`}Type a command and press Enter. Example:{`\n`}{commandForFiles(language, files)}</div> : null}
         {entries.map((entry, index) => <div key={`${entry.command}-${index}`} className="mb-4 last:mb-0">
           <div><span className="text-emerald-400">{prompt}</span> <span className="text-slate-100">{entry.command}</span></div>
           {entry.result ? <div className="mt-1 text-slate-300">{resultText(entry.result)}</div> : null}
