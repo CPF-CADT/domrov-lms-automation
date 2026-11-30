@@ -118,7 +118,7 @@ export interface IndividualTrackingItemDto {
 }
 
 export interface UpdateResourceDTO {
-  resourceId: number;
+  resourceId: string | number;
 }
 
 export interface UpdateRubricDTO {

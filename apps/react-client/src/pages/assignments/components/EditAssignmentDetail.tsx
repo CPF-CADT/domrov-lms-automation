@@ -21,7 +21,7 @@ interface UploadedFile {
   path?: string;
   type?: 'file' | 'link';
   url?: string;
-  resourceId?: number;
+  resourceId?: string | number;
 }
 
 interface EditAssignmentDetailProps {
@@ -86,7 +86,7 @@ function mapDtoToFormWithMethods(dto: any): FormData {
   };
 }
 
-function mapToDto(data: FormData): UpdateAssessmentDto {
+function mapToDto(data: FormData, uploadedFiles: UploadedFile[] = []): UpdateAssessmentDto {
   return {
     title: data.title,
     instruction: data.instructions,
@@ -106,6 +106,13 @@ function mapToDto(data: FormData): UpdateAssessmentDto {
     rubrics: data.rubrics.length > 0 ? data.rubrics : [
       { definition: "Overall Score", totalScore: data.maxScore }
     ],
+    // Resources are uploaded as independent resource records. Persist the
+    // assignment-to-resource links when saving so students can receive the
+    // same resources through the published assignment API.
+    resources: uploadedFiles
+      .map((file) => file.resourceId)
+      .filter((resourceId): resourceId is string | number => resourceId !== undefined && resourceId !== null && resourceId !== '')
+      .map((resourceId) => ({ resourceId: String(resourceId) })),
   };
 }
 
@@ -424,7 +431,7 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
   }
 
   async function updateAssignmentData(): Promise<string | number> {
-    const dto = mapToDto(formData);
+    const dto = mapToDto(formData, uploadedFiles);
     console.log("📤 Updating assignment:", id, dto);
     await assessmentService.updateAssessment(id, dto);
     console.log("✅ Assignment updated");
