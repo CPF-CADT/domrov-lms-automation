@@ -110,5 +110,6 @@ export class Submission {
   @Column({ type: 'text', nullable: true }) comments?: string;
   @Column({ name: 'submitted_at', type: 'timestamptz', nullable: true }) submittedAt?: Date;
   @Column({ name: 'graded_by', type: 'varchar', nullable: true }) gradedBy?: string;
+  @Column({ name: 'is_approved', default: false }) isApproved!: boolean;
   @CreateDateColumn({ name: 'created_at' }) createdAt!: Date;
 }

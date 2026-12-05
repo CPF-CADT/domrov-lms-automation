@@ -84,4 +84,20 @@ describe('Academic functional parity', () => {
     const result = await service.grade('submission-1', { score: 85, feedback: 'Good work' }, 'teacher-1');
     expect(result).toEqual(expect.objectContaining({ score: 85, feedback: 'Good work', status: 'GRADED', gradedBy: 'teacher-1' }));
   });
+
+  it('exposes a saved grade as a teacher evaluation and approves it for students', async () => {
+    const submission = { id: 'submission-1', assignmentId: 'assignment-1', userId: 'student-1', score: 100, feedback: 'Excellent', status: 'GRADED', isApproved: false, evaluationId: null, gradedBy: 'teacher-1', createdAt: new Date() };
+    const { service, repos } = await serviceWith({
+      submissions: { findOneBy: jest.fn().mockResolvedValue(submission) },
+      assignments: { findOneBy: jest.fn().mockResolvedValue({ id: 'assignment-1', classId: 'class-1', maxScore: 100 }) },
+      classes: { findOneBy: jest.fn().mockResolvedValue({ id: 'class-1', ownerId: 'teacher-1' }) },
+      enrollments: { findOneBy: jest.fn().mockResolvedValue({ classId: 'class-1', userId: 'teacher-1', status: 'active', role: 'teacher' }) },
+    });
+
+    const detail = await service.getSubmissionForUser('submission-1', 'teacher-1');
+    expect(detail.evaluation).toEqual(expect.objectContaining({ score: 100, evaluationType: 'MANUAL', isApproved: false }));
+
+    await expect(service.approveSubmission('submission-1', 'teacher-1')).resolves.toEqual(expect.objectContaining({ isApproved: true }));
+    expect(repos.submissions.save).toHaveBeenCalledWith(expect.objectContaining({ isApproved: true }));
+  });
 });

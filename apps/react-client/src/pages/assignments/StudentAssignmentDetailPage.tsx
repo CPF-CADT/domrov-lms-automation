@@ -229,8 +229,8 @@ export default function StudentAssignmentDetail() {
   const evaluation = submission?.evaluation;
   const hasSubmitted = ["QUEUED", "PENDING", "SUBMITTED", "LATE", "GRADED"].includes(String(submission?.status ?? "").toUpperCase());
   const submissionMethod = String(assignment?.allowedSubmissionMethod ?? "ANY").toUpperCase();
-  const isGraded = Boolean(evaluation?.isApproved || String(submission?.status ?? "").toUpperCase() === "GRADED");
-  const isEvaluationPending = hasSubmitted && Boolean(evaluation && !evaluation.isApproved && submission?.status !== "GRADED");
+  const isGraded = Boolean(evaluation?.isApproved);
+  const isEvaluationPending = hasSubmitted && Boolean(evaluation && !evaluation.isApproved);
   const scorePercent = isGraded && evaluation ? Math.round((evaluation.score / Math.max(assignment.maxScore || 1, 1)) * 100) : 0;
   const gradeLetter = scorePercent >= 90 ? "A" : scorePercent >= 80 ? "B" : scorePercent >= 70 ? "C" : scorePercent >= 60 ? "D" : "F";
   const formatMetaDate = (value?: string | Date) => value

@@ -351,7 +351,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
         });
 
         const currentEvaluation = submissionDetail?.evaluation;
-        const hasEvaluation = Boolean(currentEvaluation);
+        const hasEvaluation = Boolean(currentEvaluation || (submissionDetail?.evaluation?.score !== undefined && submissionDetail?.evaluation?.score !== null) || (selectedItem?.score !== undefined && selectedItem?.score !== null));
         const isApproved = submissionDetail?.evaluation?.isApproved;
         const selectedRosterItem = rosterData.find(item => {
             const id = "userId" in item ? item.userId : item.id;

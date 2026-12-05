@@ -283,7 +283,7 @@ export class AcademicService {
     if (!assignment) throw new NotFoundException('Assignment not found');
     await this.requireInstructor(assignment.classId, actorId);
     if (input.score < 0 || input.score > Number(assignment.maxScore)) throw new BadRequestException('Score is outside assignment range');
-    Object.assign(submission, { score: input.score, feedback: input.feedback, gradedBy: actorId, status: 'GRADED' });
+    Object.assign(submission, { score: input.score, feedback: input.feedback, gradedBy: actorId, status: 'GRADED', isApproved: false });
     const saved = await this.submissions.save(submission);
     logger.info('academic.submission.graded', 'Submission graded');
     return saved;
@@ -298,7 +298,44 @@ export class AcademicService {
     submission.feedback = `${submission.feedback ? `${submission.feedback}\n` : ''}${linePrefix}${input.message ?? input.feedback ?? ''}`.trim();
     return this.submissions.save(submission);
   }
-  async getSubmissionForUser(id: string, userId: string) { const actorId = String(userId); const s = await this.submissions.findOneBy({ id }); if (!s) throw new NotFoundException('Submission not found'); const a = await this.assignments.findOneBy({ id: s.assignmentId }); if (!a) throw new NotFoundException('Assignment not found'); if (String(s.userId) !== actorId) await this.requireInstructor(a.classId, actorId); return s; }
+  async approveSubmission(id: string, actorId: string) {
+    const submission = await this.submissions.findOneBy({ id });
+    if (!submission) throw new NotFoundException('Submission not found');
+    const assignment = await this.assignments.findOneBy({ id: submission.assignmentId });
+    if (!assignment) throw new NotFoundException('Assignment not found');
+    await this.requireInstructor(assignment.classId, actorId);
+    if (submission.score === null || submission.score === undefined) throw new BadRequestException('Grade the submission before approving it');
+    submission.isApproved = true;
+    const saved = await this.submissions.save(submission);
+    logger.info('academic.submission.approved', 'Submission approved');
+    return { message: 'Grades posted to student successfully', submissionId: saved.id, isApproved: saved.isApproved };
+  }
+
+  async getSubmissionForUser(id: string, userId: string) {
+    const actorId = String(userId);
+    const s = await this.submissions.findOneBy({ id });
+    if (!s) throw new NotFoundException('Submission not found');
+    const a = await this.assignments.findOneBy({ id: s.assignmentId });
+    if (!a) throw new NotFoundException('Assignment not found');
+    if (String(s.userId) !== actorId) await this.requireInstructor(a.classId, actorId);
+    return {
+      ...s,
+      evaluation: s.score === null || s.score === undefined ? null : {
+        id: s.evaluationId ?? `manual-${s.id}`,
+        score: Number(s.score),
+        feedback: s.feedback ?? null,
+        penaltyScore: 0,
+        isApproved: Boolean(s.isApproved),
+        isModified: Boolean(s.gradedBy && s.evaluationId),
+        evaluationType: s.gradedBy ? 'MANUAL' : s.evaluationId ? 'AI' : 'MANUAL',
+        aiOutput: s.gradedBy ? null : s.evaluationId ? s.feedback ?? null : null,
+        confidencePoint: null,
+        feedbacks: [],
+        created_at: s.createdAt,
+        updated_at: s.createdAt,
+      },
+    };
+  }
 
   async getDashboardStats() {
     const [classes, enrollments, assignments, submissions] = await Promise.all([

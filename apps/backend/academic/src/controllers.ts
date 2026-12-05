@@ -94,6 +94,7 @@ export class LegacySubmissionController {
   @Get('assessment/:assessmentId/stats') stats(@Param('assessmentId') id: string, @Req() req: AuthenticatedRequest) { return this.academic.assignmentStats(id, req.user.sub, requestContext(req)).then(data => ({ success: true, data })); }
   @Get(':id/student') getStudent(@Param('id') id: string, @Req() req: AuthenticatedRequest) { return this.academic.getSubmissionForUser(id, req.user.sub).then(data => ({ success: true, data })); }
   @Get(':id/teacher') getTeacher(@Param('id') id: string, @Req() req: AuthenticatedRequest) { return this.academic.getSubmissionForUser(id, req.user.sub).then(data => ({ success: true, data })); }
+  @Patch('approve/:id') approve(@Param('id') id: string, @Req() req: AuthenticatedRequest) { return this.academic.approveSubmission(id, req.user.sub).then(data => ({ success: true, data })); }
   @Post(':id/grade') grade(@Param('id') id: string, @Body() input: GradeSubmissionDto, @Req() req: AuthenticatedRequest) { return this.academic.grade(id, input, req.user.sub).then(data => ({ success: true, data })); }
   @Post(':id/feedback') feedback(@Param('id') id: string, @Body() input: FeedbackDto, @Req() req: AuthenticatedRequest) { return this.academic.addFeedback(id, input, req.user.sub).then(data => ({ success: true, data })); }
 }
