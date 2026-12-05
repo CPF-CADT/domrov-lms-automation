@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { errorDetails } from '@/utils/error';
+
+import { useEffect, useState, useCallback } from "react";
 import AssignmentCard from "./AssignmentCard";
 import { getAssessmentsByClass } from "@/services/assessmentService";
 import assessmentService from "@/services/assessmentService";
-import { useToast } from "@/components/Toast";
+import { useToast } from "@/hooks/useToast";
 
 interface AssignmentListProps {
   classId: string;
@@ -85,15 +87,15 @@ export default function AssignmentList({ classId, filter }: AssignmentListProps)
 
   // ─── Fetch ────────────────────────────────────────────────────────────────
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const response = await getAssessmentsByClass(classId);
-      const raw = (response as any).data ?? [];
+      const raw = response;
       console.log("Raw API assignments:", raw);
 
-      const normalized: NormalizedAssignment[] = raw.map((item: any) => {
+      const normalized: NormalizedAssignment[] = raw.map((item) => {
         const dateStr = String(item.dueDate ?? "");
         const due = new Date(dateStr);
         const now = new Date();
@@ -119,11 +121,11 @@ export default function AssignmentList({ classId, filter }: AssignmentListProps)
     } finally {
       setLoading(false);
     }
-  }
+  }, [classId]);
 
   useEffect(() => {
     load();
-  }, [classId]);
+  }, [load]);
 
   // ─── Publish draft — patches rubric first then publishes ─────────────────
 
@@ -144,10 +146,10 @@ export default function AssignmentList({ classId, filter }: AssignmentListProps)
 
       // Refresh list — published assignment moves from draft → upcoming
       await load();
-    } catch (err: any) {
+    } catch (err: unknown) {
       const msg =
-        err?.response?.data?.message ?? err?.message ?? "Failed to publish.";
-      console.error("Publish error:", msg, err?.response?.data);
+        errorDetails(err)?.response?.data?.message ?? errorDetails(err)?.message ?? "Failed to publish.";
+      console.error("Publish error:", msg, errorDetails(err)?.response?.data);
       showToast(`${msg}`, "error", 4000);
     }
     setPublishingId(null);

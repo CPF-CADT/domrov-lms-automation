@@ -67,7 +67,7 @@ export default function ImageUpload({
             };
             reader.readAsDataURL(file);
         },
-        [maxSizeMB]
+        [maxSizeMB, onPreview]
     );
 
     const handleUpload = useCallback(async () => {

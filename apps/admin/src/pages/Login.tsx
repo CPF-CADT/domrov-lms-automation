@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { BaseButton, BaseInput } from '../components/base';
 import { useForm } from '../hooks';
 import { validateEmail, validatePassword } from '../utils';
-import { useAuth } from '../context/authContext';
+import { useAuth } from '../context/authState';
 import { APP_NAME, ROUTES } from '../constants/config';
 
 interface LoginFormValues {

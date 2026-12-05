@@ -45,7 +45,7 @@ class DashboardService {
     try {
       const response = await apiClient.dashboard.getRecentActivity();
       return {
-        activities: (response.activities || []).map((activity: any) => ({
+        activities: (response.activities || []).map((activity) => ({
           ...activity,
           id: String(activity.id), // Convert id to string
         })),

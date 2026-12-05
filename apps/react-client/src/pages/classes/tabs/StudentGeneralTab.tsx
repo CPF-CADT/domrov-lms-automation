@@ -138,7 +138,7 @@ const StudentGeneralTab = ({ classId }: StudentGeneralTabProps) => {
                 });
 
                 setGroupedAssignments(grouped);
-            } catch (err) {
+            } catch {
                 setError("Failed to load assignments");
                 setAssignments([]);
             } finally {

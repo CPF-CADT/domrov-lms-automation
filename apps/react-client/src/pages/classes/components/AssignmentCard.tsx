@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import StatusBadge from "@/components/primitives/StatusBadge";
 import { ClipboardIcon, CheckCircle2, Clock, AlertCircle } from "lucide-react";
@@ -54,7 +55,7 @@ export default function AssignmentCard({
   const getSubmissionStatusBadge = () => {
     if (!submissionStatus) return null;
 
-    const badgeConfig: Record<string, { icon: any; label: string; color: string }> = {
+    const badgeConfig: Record<string, { icon: LucideIcon; label: string; color: string }> = {
       "not-submitted": { icon: Clock, label: "Not Submitted", color: "bg-slate-100 text-slate-700" },
       "submitted-early": { icon: CheckCircle2, label: "Submitted Early", color: "bg-green-100 text-green-700" },
       "submitted-ontime": { icon: CheckCircle2, label: "Submitted", color: "bg-blue-100 text-blue-700" },

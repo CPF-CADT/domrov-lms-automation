@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { CreditPackage, CreditReservation, IdempotencyRecord, Payment, WalletBalance, WalletTransaction } from '../entities';
+import { CreditPackage, CreditReservation, IdempotencyRecord, Payment, WalletBalance } from '../entities';
 import { InitialPaymentSchema1764000000000 } from './migrations/1764000000000-InitialPaymentSchema';
 import { AddCreditPackageDescription1764000001000 } from './migrations/1764000001000-AddCreditPackageDescription';
 import { UseStringUserIds1764000002000 } from './migrations/1764000002000-UseStringUserIds';

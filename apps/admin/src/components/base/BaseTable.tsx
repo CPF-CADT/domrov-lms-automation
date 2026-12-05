@@ -1,28 +1,28 @@
 import React from 'react';
 import { classNames } from '../../utils';
 
-interface BaseTableProps {
+interface BaseTableProps<T extends { id?: React.Key }> {
     columns: {
         key: string;
         label: string;
         width?: string;
         align?: 'left' | 'center' | 'right';
     }[];
-    data: any[];
-    renderRow: (row: any) => React.ReactNode;
+    data: T[];
+    renderRow: (row: T) => React.ReactNode;
     isLoading?: boolean;
     emptyMessage?: string;
     striped?: boolean;
 }
 
-const BaseTable: React.FC<BaseTableProps> = ({
+const BaseTable = <T extends { id?: React.Key },>({
     columns,
     data,
     renderRow,
     isLoading = false,
     emptyMessage = 'No data available',
     striped = true,
-}) => {
+}: BaseTableProps<T>) => {
     if (isLoading) {
         return (
             <div className="bg-white rounded-lg border border-neutral-200 p-6 text-center text-gray-500">

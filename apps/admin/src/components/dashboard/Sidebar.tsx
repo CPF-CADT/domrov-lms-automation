@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { memo } from 'react';
 import { LayoutDashboard, Users, Package, CreditCard, Brain, FileText, Settings, BadgeCent, LogOut } from 'lucide-react';
 import { APP_NAME, ROUTES } from '../../constants/config';
-import { useAuth } from '../../context/authContext';
+import { useAuth } from '../../context/authState';
 
 const navItems = [
     { label: 'Dashboard', icon: LayoutDashboard, to: ROUTES.DASHBOARD },

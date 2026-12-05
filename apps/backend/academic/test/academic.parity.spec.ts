@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { AcademicService } from '../src/academic.service';
-import { AcademicClass, Assignment, Enrollment, Resource, Rubric, Submission, Team, TeamMember } from '../src/entities';
+import { AcademicClass, Assignment, AssignmentResource, Enrollment, Resource, Rubric, Submission, Team, TeamMember } from '../src/entities';
 
 const repository = (overrides: Record<string, unknown> = {}) => ({
   findOneBy: jest.fn(), findBy: jest.fn().mockResolvedValue([]), find: jest.fn().mockResolvedValue([]),
@@ -17,7 +17,7 @@ async function serviceWith(overrides: Record<string, unknown> = {}) {
     resources: repository(overrides.resources as Record<string, unknown>), submissions: repository(overrides.submissions as Record<string, unknown>),
   };
   const repoProviders = [[AcademicClass, repos.classes], [Enrollment, repos.enrollments], [Team, repos.teams], [TeamMember, repos.members],
-    [Assignment, repos.assignments], [Rubric, repos.rubrics], [Resource, repos.resources], [Submission, repos.submissions]]
+    [Assignment, repos.assignments], [Rubric, repos.rubrics], [Resource, repos.resources], [Submission, repos.submissions], [AssignmentResource, repository()]]
     .map(([token, value]) => ({ provide: getRepositoryToken(token), useValue: value }));
   const module = await Test.createTestingModule({ providers: [AcademicService, { provide: 'EvaluationClient', useValue: { requestEvaluation: jest.fn() } }, ...repoProviders] }).compile();
   return { service: module.get(AcademicService), repos };

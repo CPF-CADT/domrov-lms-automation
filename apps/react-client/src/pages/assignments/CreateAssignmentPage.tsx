@@ -1,6 +1,7 @@
+import { errorDetails } from '@/utils/error';
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useToast } from "@/components/Toast";
+import { useToast } from "@/hooks/useToast";
 import assessmentService from "@/services/assessmentService";
 import teamService from "@/services/teamService";
 import type { TeamResponseDto } from "@/types/team";
@@ -142,9 +143,9 @@ export default function CreateAssignmentForm({ classId }: { classId: string }) {
       showToast("✅ Draft saved!", "success", 3000);
       storage.remove(draftKey);
       setFormData(createDefaultForm());
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("❌ Save draft error:", err);
-      showToast(`❌ Failed to save draft: ${err?.message ?? "Unknown error"}`, "error", 4000);
+      showToast(`❌ Failed to save draft: ${errorDetails(err)?.message ?? "Unknown error"}`, "error", 4000);
     }
     setLoading(null);
   };
@@ -175,9 +176,9 @@ export default function CreateAssignmentForm({ classId }: { classId: string }) {
       setTimeout(() => {
         navigate(routes.classAssignments(classId));
       }, 500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("❌ Publish error:", err);
-      showToast(`❌ Failed to publish: ${err?.message ?? "Unknown error"}`, "error", 4000);
+      showToast(`❌ Failed to publish: ${errorDetails(err)?.message ?? "Unknown error"}`, "error", 4000);
     }
     setLoading(null);
   };

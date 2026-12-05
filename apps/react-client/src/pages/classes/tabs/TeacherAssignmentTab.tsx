@@ -1,3 +1,4 @@
+import { errorDetails } from '@/utils/error';
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, Edit2, Eye, Trash2, Loader2 } from "lucide-react";
@@ -76,7 +77,7 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
     try {
       const response = await assessmentService.getAssessmentsByClass(classId);
       setAssignments(Array.isArray(response) ? response : []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to load assignments:", err);
       setError("Could not load assignments. Please try again.");
     } finally {
@@ -137,9 +138,9 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
       setAssignments((prev) =>
         prev.map((a) => a.id === assignmentId ? { ...a, isPublic: true } : a)
       );
-    } catch (err: any) {
-      console.error("Full error:", JSON.stringify(err?.response?.data, null, 2));
-      const msg = err?.response?.data?.message ?? err?.message ?? "Failed to publish.";
+    } catch (err: unknown) {
+      console.error("Full error:", JSON.stringify(errorDetails(err)?.response?.data, null, 2));
+      const msg = errorDetails(err)?.response?.data?.message ?? errorDetails(err)?.message ?? "Failed to publish.";
       setPublishError(`Assignment #${assignmentId}: ${msg}`);
     } finally {
       setPublishingId(null);
@@ -171,9 +172,9 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
 
       // Navigate to create page with the new assignment ID
       navigate(routes.assignmentEdit(classId, draftId));
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to create draft:", err);
-      alert(err?.message ?? "Failed to create assignment draft");
+      alert(errorDetails(err)?.message ?? "Failed to create assignment draft");
     } finally {
       setCreatingDraft(false);
     }

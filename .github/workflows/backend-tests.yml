@@ -1,6 +1,7 @@
 name: Backend Tests
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'apps/backend/**'
@@ -110,6 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
+      NODE_ENV: test
       OLLAMA_BASE_URL: http://127.0.0.1:9
       OLLAMA_TIMEOUT_MS: '1000'
     steps:

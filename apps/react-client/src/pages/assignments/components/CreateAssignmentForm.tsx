@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useToast } from "@/components/Toast";
+import { useToast } from "@/hooks/useToast";
 import assessmentService from "@/services/assessmentService";
 import fileUploadService from "@/services/fileUploadService";
 import { storage } from "@/lib/Storage";
@@ -77,7 +77,7 @@ export default function CreateAssignmentForm({ classId }: { classId: string }) {
 
   // Auto-save on every change (exclude File objects)
   useEffect(() => {
-    const { learningResources: _, ...rest } = formData;
+    const rest = { ...formData, learningResources: undefined };
     storage.setJson(draftKey, rest);
   }, [formData, draftKey]);
 

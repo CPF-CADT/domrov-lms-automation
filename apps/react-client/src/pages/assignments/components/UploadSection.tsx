@@ -1,5 +1,7 @@
 "use client";
 
+import { errorDetails } from '@/utils/error';
+
 import { useRef, useState, useEffect } from "react";
 import { Upload, FileText, Trash, Lock, ArrowLeft } from "lucide-react";
 import submissionService from "@/services/submissionService";
@@ -121,9 +123,9 @@ export default function UploadSection({
       onSubmissionStateChange?.();
 
       setSuccessMessage("Assignment unsubmitted successfully. You can now make changes.");
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Unsubmit error:", error);
-      setError(error.message || "Failed to unsubmit. Please try again.");
+      setError(errorDetails(error).message || "Failed to unsubmit. Please try again.");
     } finally {
       setIsUnsubmitting(false);
     }
@@ -155,9 +157,9 @@ export default function UploadSection({
       setSuccessMessage(`"${fileToDelete.file.name}" has been deleted successfully.`);
       setDeleteDialogOpen(false);
       setFileToDelete(null);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Delete error:", error);
-      setError(error.message || "Failed to delete file. Please try again.");
+      setError(errorDetails(error).message || "Failed to delete file. Please try again.");
     } finally {
       setIsDeleting(false);
     }
@@ -247,9 +249,9 @@ export default function UploadSection({
 
       onUploadComplete?.({ files: uploadedFilesList });
       setSuccessMessage(`Successfully uploaded ${uploadedFilesList.length} file(s).`);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Upload error:', error);
-      setError(error.message || 'Upload failed. Please try again.');
+      setError(errorDetails(error).message || 'Upload failed. Please try again.');
     } finally {
       setIsUploading(false);
       setUploadProgress(0);
@@ -285,9 +287,9 @@ export default function UploadSection({
       setLinkInput('');
       setSuccessMessage('Link submitted successfully.');
       onUploadComplete?.({ link: newLink });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Link submission error:', error);
-      setError(error.message || 'Link submission failed. Please try again.');
+      setError(errorDetails(error).message || 'Link submission failed. Please try again.');
     } finally {
       setIsUploading(false);
     }

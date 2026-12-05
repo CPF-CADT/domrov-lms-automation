@@ -1,7 +1,6 @@
 // Credit Package Service - Admin Wallet Controller Integration
 // Handles credit package management
 
-import type { CreditPackage } from '../types/credit-package';
 import type {
   CreditPackageResponseDto,
   CreateCreditPackageDto,
@@ -71,7 +70,6 @@ class CreditPackageService {
    */
   async updatePackage(
     id: number,
-    _updates: Partial<CreditPackage>
   ): Promise<CreditPackageResponseDto> {
     console.warn(
       `Package update not supported by backend API. Package ID: ${id}`

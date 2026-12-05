@@ -1,5 +1,7 @@
 "use client";
 
+import { errorDetails } from '@/utils/error';
+
 import { useState, useRef } from "react";
 import Modal from "@/components/primitives/Modal";
 import FormInput from "@/components/primitives/FormInput";
@@ -145,8 +147,8 @@ const CreateTeamModal = ({ isOpen, onClose, classId, onSuccess }: CreateTeamModa
         onSuccess?.();
         handleClose();
       }, 1000);
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Failed to create team(s). Please try again.");
+    } catch (err: unknown) {
+      setError(errorDetails(err).response?.data?.message || "Failed to create team(s). Please try again.");
     } finally {
       setIsSubmitting(false);
     }

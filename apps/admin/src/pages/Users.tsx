@@ -121,7 +121,7 @@ const Users = () => {
   const deductCreditModal = useModal();
   const statusModal = useModal();
 
-  const transformUserData = (user: any): User => ({
+  const transformUserData = (user: User): User => ({
     id: user.id,
     firstName: user.firstName,
     lastName: user.lastName || null,

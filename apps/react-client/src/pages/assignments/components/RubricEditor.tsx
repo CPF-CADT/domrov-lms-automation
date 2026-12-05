@@ -26,12 +26,12 @@ export function RubricEditor({ rubrics, maxScore, onRubricsChange }: RubricEdito
         ]);
     };
 
-    const handleUpdateRubric = (index: number, field: keyof RubricItem, value: any) => {
+    const handleUpdateRubric = (index: number, field: keyof RubricItem, value: RubricItem[keyof RubricItem]) => {
         const updated = [...rubrics];
         if (field === "totalScore") {
             updated[index][field] = Math.max(0, Number(value) || 0);
         } else {
-            updated[index][field] = value;
+            updated[index][field] = String(value);
         }
         onRubricsChange(updated);
     };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, Clock, AlertCircle, Award } from "lucide-react";
 import { getAssessmentsByClass } from "@/services/assessmentService";
@@ -77,7 +77,7 @@ export default function StudentAssignmentList({
 
     // ─── Load data ─────────────────────────────────────────────────────────────
 
-    async function load() {
+    const load = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
@@ -109,11 +109,11 @@ export default function StudentAssignmentList({
         } finally {
             setLoading(false);
         }
-    }
+    }, [classId]);
 
     useEffect(() => {
         load();
-    }, [classId]);
+    }, [load]);
 
     // ─── Filter assignments ───────────────────────────────────────────────────
     // Filter logic:

@@ -1,3 +1,4 @@
+import type { UserCreditReason } from '../types/admin-wallet';
 // User Service - Admin Users Controller Integration
 // Handles all user management operations for admin dashboard
 
@@ -25,7 +26,7 @@ export interface User extends UserListItemDto {
   }>;
 }
 
-export interface UserDetail extends UserDetailDto { }
+export type UserDetail = UserDetailDto;
 
 class UserService {
   private normalizeTransactionStatus(
@@ -67,11 +68,7 @@ class UserService {
         limit,
         options?.status,
         options?.role,
-        options?.verified,
-        options?.search,
-        options?.joinDateFrom,
-        options?.joinDateTo,
-        options?.sortBy
+        options?.search
       );
 
       return {
@@ -176,7 +173,7 @@ class UserService {
 
       const response = await apiClient.users.addCredits(userId, {
         amount,
-        reason: reason as any,
+        reason: reason as UserCreditReason,
         adminNote,
       });
 
@@ -204,7 +201,7 @@ class UserService {
 
       const response = await apiClient.users.deductCredits(userId, {
         amount,
-        reason: reason as any,
+        reason: reason as UserCreditReason,
         adminNote,
       });
 

@@ -1,31 +1,15 @@
+import { errorMessage } from '../utils/error';
 import {
     useState,
+    useCallback,
     useEffect,
-    useContext,
-    createContext,
     useMemo,
     useRef,
     type ReactNode,
 } from 'react';
 import authService from '../services/authService';
 
-interface IUser {
-    id: string;
-    name: string;
-    email: string;
-    role?: string;
-}
-
-interface AuthContextType {
-    user: IUser | null;
-    login: (credentials: { email: string; password: string }) => Promise<void>;
-    logout: () => void;
-    isAuthenticated: boolean;
-    isLoading: boolean;
-    token: string | null;
-}
-
-const AuthContext = createContext<AuthContextType | null>(null);
+import { AuthContext, type IUser } from './authState';
 
 // Auth API now handled in authService
 
@@ -39,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         tokenRef.current = token;
     }, [token]);
 
-    const handleLogout = () => {
+    const handleLogout = useCallback(() => {
         if (tokenRef.current) {
             authService.logout().catch(() => {
                 // Ignore errors during logout
@@ -49,9 +33,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         localStorage.removeItem('adminToken');
         localStorage.removeItem('adminUser');
-    };
+    }, []);
 
-    const refreshProfile = async (): Promise<void> => {
+    const refreshProfile = useCallback(async (): Promise<void> => {
         try {
             const userResponse = await authService.getProfile();
             // Backend returns user data directly, not wrapped in { data: ... }
@@ -62,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error('Failed to fetch profile:', error);
             handleLogout();
         }
-    };
+    }, [handleLogout]);
 
     // Initialize auth on mount
     useEffect(() => {
@@ -84,9 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setIsLoading(false);
             }
         })();
-    }, []);
+    }, [handleLogout, refreshProfile]);
 
-    const handleLogin = async (credentials: {
+    const handleLogin = useCallback(async (credentials: {
         email: string;
         password: string;
     }) => {
@@ -112,11 +96,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setUser(null);
                 localStorage.removeItem('adminUser');
             }
-        } catch (error: any) {
+        } catch (error) {
             // Expose error to login page
-            throw new Error(error?.message || 'Login failed');
+            throw new Error(errorMessage(error, 'Login failed'));
         }
-    };
+    }, []);
 
     const value = useMemo(
         () => ({
@@ -127,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             isLoading,
             token,
         }),
-        [user, token, isLoading]
+        [user, token, isLoading, handleLogin, handleLogout]
     );
 
     return (
@@ -145,10 +129,3 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         </AuthContext.Provider>
     );
 }
-
-export const useAuth = (): AuthContextType => {
-    const context = useContext(AuthContext);
-    if (!context)
-        throw new Error('useAuth must be used within an AuthProvider');
-    return context;
-};

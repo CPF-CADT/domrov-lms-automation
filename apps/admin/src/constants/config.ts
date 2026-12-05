@@ -46,7 +46,7 @@ export const DEFAULT_PAGE = 1;
 export const FORM_VALIDATION = {
     MIN_PASSWORD_LENGTH: 8,
     EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-    PHONE_REGEX: /^[\d\s\-\+\(\)]+$/,
+    PHONE_REGEX: /^[\d\s\-+()]+$/,
 } as const;
 
 // Empty States
