@@ -1,19 +1,60 @@
-name: User Image CI
+name: User CI
 on:
   pull_request:
     paths:
       - 'apps/backend/user/**'
+      - 'contracts/**'
+      - 'infra/rabbitmq/**'
+      - 'integration-testing/**'
       - '.github/workflows/user-ci.yml'
       - '.github/workflows/_image-ci.yml'
+      - '.github/workflows/_node-service-tests.yml'
   push:
     branches: [main]
     paths:
       - '.github/rebuild-all.txt'
       - 'apps/backend/user/**'
+      - 'contracts/**'
+      - 'infra/rabbitmq/**'
+      - 'integration-testing/**'
       - '.github/workflows/user-ci.yml'
       - '.github/workflows/_image-ci.yml'
+      - '.github/workflows/_node-service-tests.yml'
 
 jobs:
+  test:
+    uses: ./.github/workflows/_node-service-tests.yml
+    with:
+      service: user
+  rabbitmq-integration:
+    name: User RabbitMQ integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start disposable PostgreSQL and RabbitMQ
+        run: docker compose -f integration-testing/compose.integration.yml up -d --wait
+      - name: Import and verify broker topology
+        run: |
+          docker compose -f integration-testing/compose.integration.yml exec -T rabbitmq rabbitmqctl await_startup --timeout 60
+          docker compose -f integration-testing/compose.integration.yml exec -T rabbitmq rabbitmqctl import_definitions /etc/rabbitmq/definitions.json
+          for attempt in {1..20}; do
+            if docker compose -f integration-testing/compose.integration.yml exec -T rabbitmq rabbitmqctl list_policies | grep -q evaluation-dead-letter; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/backend/user/package-lock.json
+      - name: Run User live RabbitMQ tests
+        working-directory: apps/backend/user
+        run: |
+          npm ci
+          npm run test:all
+      - name: Tear down disposable environment
+        if: always()
+        run: docker compose -f integration-testing/compose.integration.yml down --volumes --remove-orphans
   image:
     uses: ./.github/workflows/_image-ci.yml
     with:

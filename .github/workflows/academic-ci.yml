@@ -1,19 +1,29 @@
-name: Academic Image CI
+name: Academic CI
 on:
   pull_request:
     paths:
       - 'apps/backend/academic/**'
+      - 'contracts/**'
+      - 'infra/rabbitmq/**'
       - '.github/workflows/academic-ci.yml'
       - '.github/workflows/_image-ci.yml'
+      - '.github/workflows/_node-service-tests.yml'
   push:
     branches: [main]
     paths:
       - '.github/rebuild-all.txt'
       - 'apps/backend/academic/**'
+      - 'contracts/**'
+      - 'infra/rabbitmq/**'
       - '.github/workflows/academic-ci.yml'
       - '.github/workflows/_image-ci.yml'
+      - '.github/workflows/_node-service-tests.yml'
 
 jobs:
+  test:
+    uses: ./.github/workflows/_node-service-tests.yml
+    with:
+      service: academic
   image:
     uses: ./.github/workflows/_image-ci.yml
     with:

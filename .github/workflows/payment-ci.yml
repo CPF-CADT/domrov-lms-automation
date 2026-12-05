@@ -1,19 +1,29 @@
-name: Payment Image CI
+name: Payment CI
 on:
   pull_request:
     paths:
       - 'apps/backend/payment/**'
+      - 'contracts/**'
+      - 'infra/rabbitmq/**'
       - '.github/workflows/payment-ci.yml'
       - '.github/workflows/_image-ci.yml'
+      - '.github/workflows/_node-service-tests.yml'
   push:
     branches: [main]
     paths:
       - '.github/rebuild-all.txt'
       - 'apps/backend/payment/**'
+      - 'contracts/**'
+      - 'infra/rabbitmq/**'
       - '.github/workflows/payment-ci.yml'
       - '.github/workflows/_image-ci.yml'
+      - '.github/workflows/_node-service-tests.yml'
 
 jobs:
+  test:
+    uses: ./.github/workflows/_node-service-tests.yml
+    with:
+      service: payment
   image:
     uses: ./.github/workflows/_image-ci.yml
     with:

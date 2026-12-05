@@ -1,0 +1,36 @@
+name: Go Service Tests
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Code execution Go tests and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend/${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/backend/${{ inputs.service }}/go.mod
+          cache-dependency-path: apps/backend/${{ inputs.service }}/go.sum
+      - run: go test -race -coverprofile=coverage.out ./...
+      - run: go vet ./...
+      - run: go build -o /tmp/domrov-code-execution ./cmd/server
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: code-execution-coverage
+          path: apps/backend/${{ inputs.service }}/coverage.out
+          if-no-files-found: warn

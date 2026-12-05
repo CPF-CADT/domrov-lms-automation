@@ -1,20 +1,30 @@
-name: Code Execution Image CI
+name: Code Execution CI
 on:
   pull_request:
     paths:
       - 'apps/backend/code-execution-go/**'
+      - 'contracts/**'
+      - 'infra/rabbitmq/**'
       - '.github/workflows/code-execution-ci.yml'
       - '.github/workflows/_image-ci.yml'
+      - '.github/workflows/_go-service-tests.yml'
   push:
     branches: [main]
     paths:
       - '.github/rebuild-all.txt'
       - 'apps/backend/code-execution-go/**'
+      - 'contracts/**'
+      - 'infra/rabbitmq/**'
       - '.github/workflows/code-execution-ci.yml'
       - '.github/workflows/code-execution-cd.yml'
       - '.github/workflows/_image-ci.yml'
+      - '.github/workflows/_go-service-tests.yml'
 
 jobs:
+  test:
+    uses: ./.github/workflows/_go-service-tests.yml
+    with:
+      service: code-execution-go
   image:
     uses: ./.github/workflows/_image-ci.yml
     with:
