@@ -1,0 +1,60 @@
+---
+- name: Ensure filesystem resize tools are available
+  ansible.builtin.apt:
+    name: cloud-guest-utils
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install the frontend release cleanup helper
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../scripts/prune-frontend-releases.py"
+    dest: "{{ deploy_root }}/prune-frontend-releases.py"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"
+
+- name: Expand the root partition and filesystem after EBS growth
+  ansible.builtin.shell: |
+    set -eu
+    root_device="$(findmnt -n -o SOURCE /)"
+    parent="$(lsblk -no PKNAME "$root_device")"
+    part="$(lsblk -no PARTNUM "$root_device")"
+    growpart "/dev/${parent}" "$part" || true
+    case "$(findmnt -n -o FSTYPE /)" in
+      ext2|ext3|ext4) resize2fs "$root_device" ;;
+      xfs) xfs_growfs / ;;
+      *) echo "Unsupported root filesystem; skipping resize" ;;
+    esac
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Clean APT package cache
+  ansible.builtin.apt:
+    autoclean: true
+    autoremove: true
+
+- name: Remove unused Docker objects but preserve volumes
+  ansible.builtin.command:
+    argv: [docker, system, prune, --all, --force, --filter, until=168h]
+  register: docker_prune
+  changed_when: "'Total reclaimed space: 0B' not in docker_prune.stdout"
+
+- name: Remove old Docker builder cache but preserve images and volumes
+  ansible.builtin.command:
+    argv: [docker, builder, prune, --all, --force, --filter, until=168h]
+  register: docker_builder_prune
+  changed_when: "'Total:' in docker_builder_prune.stdout and '0B' not in docker_builder_prune.stdout"
+
+- name: Limit persistent journal size
+  ansible.builtin.command:
+    argv: [journalctl, --vacuum-size=500M]
+  register: journal_prune
+  changed_when: "'Vacuuming done' in journal_prune.stdout"
+
+- name: Remove stale frontend release directories safely
+  ansible.builtin.command:
+    argv: [python3, "{{ deploy_root }}/prune-frontend-releases.py"]
+  register: frontend_release_prune
+  changed_when: frontend_release_prune.stdout is search('Removed [1-9]')

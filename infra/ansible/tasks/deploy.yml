@@ -23,7 +23,7 @@
     project_name: domrov-prod
     files: [infra/deploy/compose.prod.yml]
     env_files: [.env.production]
-    services: [user, academic-service]
+    services: [user, academic-service, payment-service]
     policy: missing
 - name: Apply pending application migrations
   ansible.builtin.command:
@@ -47,7 +47,7 @@
       - npm
       - run
       - migration:run
-  loop: [user, academic-service]
+  loop: [user, academic-service, payment-service]
   register: migration_result
   changed_when:
     - migration_result.rc == 0

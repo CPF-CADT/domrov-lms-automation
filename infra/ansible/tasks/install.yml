@@ -1,7 +1,7 @@
 ---
 - name: Install Nginx, Certbot, and module dependencies
   ansible.builtin.apt:
-    name: [ca-certificates, nginx, certbot, python3-psycopg2, python3-cryptography, acl]
+    name: [ca-certificates, nginx, certbot, cloud-guest-utils, python3-psycopg2, python3-cryptography, acl]
     state: present
     update_cache: true
     cache_valid_time: 3600

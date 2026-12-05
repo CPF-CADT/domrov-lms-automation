@@ -38,6 +38,13 @@
     owner: ubuntu
     group: ubuntu
     mode: "0644"
+- name: Install the frontend release cleanup helper
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../scripts/prune-frontend-releases.py"
+    dest: "{{ deploy_root }}/prune-frontend-releases.py"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"
 - name: Detect existing frontend builds
   ansible.builtin.stat:
     path: "{{ deploy_root }}/frontend/{{ item }}/index.html"

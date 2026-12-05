@@ -64,6 +64,17 @@ variable "app_instance_type" {
   default     = "c6i.xlarge"
 }
 
+variable "app_root_volume_size" {
+  description = "Root EBS volume size for the application instance, in GiB."
+  type        = number
+  default     = 80
+
+  validation {
+    condition     = var.app_root_volume_size >= 40
+    error_message = "app_root_volume_size must be at least 40 GiB."
+  }
+}
+
 variable "database_instance_type" {
   description = "EC2 instance type for PostgreSQL."
   type        = string
