@@ -22,6 +22,8 @@ export type TransactionType =
 export interface WalletBalanceResponseDto {
   id: number;
   userId: number;
+  availableCredits?: number;
+  reservedCredits?: number;
   credits: number;
   updatedAt: Date;
 }

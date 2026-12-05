@@ -1,8 +1,9 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/context/authState";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { STORAGE_KEYS, storage } from "@/lib/Storage";
 import userService from "@/services/userService";
+import walletService from "@/services/WalletApi";
 
 const transactions = [
   { id: 19,  amount: 2712.72, reason: "AI Usage",    balanceBefore: 18293.79, balanceAfter: 15581.02, date: "3/8/2026" },
@@ -103,7 +104,23 @@ export default function UserProfile() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarFile,    setAvatarFile]    = useState<File | null>(null);
   const [imgError,      setImgError]      = useState<boolean>(false);
+  const [availableCredits, setAvailableCredits] = useState(0);
+  const [reservedCredits, setReservedCredits] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    walletService.getWalletBalance().then((balance) => {
+      if (!active) return;
+      setAvailableCredits(Number(balance.availableCredits ?? balance.credits ?? 0));
+      setReservedCredits(Number(balance.reservedCredits ?? 0));
+    }).catch(() => {
+      if (!active) return;
+      setAvailableCredits(0);
+      setReservedCredits(0);
+    });
+    return () => { active = false; };
+  }, []);
 
   const setActiveTab = (tab: "overview" | "transactions") => {
     const next = new URLSearchParams(searchParams);
@@ -334,9 +351,9 @@ export default function UserProfile() {
                 <div style={{ fontSize: "11px", color: "#bbb", marginTop: "2px" }}>Spending summary</div>
               </div>
               <div style={{ background: "linear-gradient(135deg,#f6ffed,#d9f7be)", borderRadius: "9px", padding: "18px", textAlign: "center", border: "1px solid #b7eb8f" }}>
-                <div style={{ fontSize: "10px", fontWeight: "700", color: "#52c41a", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "5px" }}>Available Balance</div>
-                <div style={{ fontSize: "44px", fontWeight: "700", color: "#237804", lineHeight: 1 }}>$0</div>
-                <div style={{ fontSize: "11px", color: "#8c8c8c", marginTop: "5px" }}>Total Spent: $0.00</div>
+                <div style={{ fontSize: "10px", fontWeight: "700", color: "#52c41a", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "5px" }}>Available Credits</div>
+                <div style={{ fontSize: "44px", fontWeight: "700", color: "#237804", lineHeight: 1 }}>{availableCredits.toLocaleString()}</div>
+                <div style={{ fontSize: "11px", color: "#8c8c8c", marginTop: "5px" }}>Reserved: {reservedCredits.toLocaleString()} credits</div>
               </div>
               {/* 2FA row — icon kept */}
               <div style={{ background: "#fafafa", borderRadius: "9px", padding: "11px 13px", border: "1px solid #e5e5e5", display: "flex", alignItems: "center", gap: "9px" }}>
