@@ -40,7 +40,7 @@ const TeacherGeneralTab = ({ classId }: TeacherGeneralTabProps) => {
                 grouped[session].push(assignment);
             });
             setGroupedAssignments(grouped);
-        } catch (err) {
+        } catch {
             setError("Failed to load assignments");
             setAssignments([]);
         } finally {

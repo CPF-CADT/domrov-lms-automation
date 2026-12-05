@@ -2,6 +2,7 @@ import axiosInstance from '@/lib/axiosInstance';
 
 import type {
     SubmissionStatusItemDto,
+    ApproveSubmissionResponseDto,
     MySubmissionResponseDto,
     SubmissionViewerResponseDto,
     TeamRosterItemDto,
@@ -111,7 +112,7 @@ export async function unsubmitSubmission(submissionId: string | number): Promise
 /**
  * Approve submission evaluation (Teacher)
  */
-export async function approveSubmission(submissionId: number): Promise<any> {
+export async function approveSubmission(submissionId: number): Promise<ApproveSubmissionResponseDto> {
     const response = await axiosInstance.patch(`/submissions/approve/${submissionId}`);
     return response.data?.data ?? response.data;
 }

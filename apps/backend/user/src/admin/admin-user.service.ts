@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
-import { SystemRole, User, UserStatus } from '../entities/user.entity';
+import { User, UserStatus } from '../entities/user.entity';
 import { ListUsersQuery, UpdateUserRoleRequest, UpdateUserStatusRequest } from './admin-user.dto';
 import { logger } from '../logging';
 

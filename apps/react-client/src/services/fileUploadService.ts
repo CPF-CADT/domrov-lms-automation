@@ -1,3 +1,4 @@
+import { errorDetails } from '@/utils/error';
 import axiosInstance from '@/lib/axiosInstance';
 import type { LocalUploadResponse } from '@/types/file';
 
@@ -67,10 +68,10 @@ export async function getPresignedUrl(
         });
 
         return response.data;
-    } catch (err: any) {
+    } catch (err: unknown) {
         console.error(
             '❌ Failed to get presigned URL:',
-            err.response?.data || err.message
+            errorDetails(err).response?.data || errorDetails(err).message
         );
         throw err;
     }
@@ -152,8 +153,8 @@ export async function notifyBackendOfUpload(
         const response = (await axiosInstance.post('/file/notify-upload', payload)).data;
         console.log('✅ Backend notified:', response.data);
         return response.data;
-    } catch (err: any) {
-        console.error('❌ Failed to notify backend:', err.response?.data || err.message);
+    } catch (err: unknown) {
+        console.error('❌ Failed to notify backend:', errorDetails(err).response?.data || errorDetails(err).message);
         throw err;
     }
 }
@@ -186,7 +187,7 @@ export async function uploadFileFlow(
         const response = await uploadFileToLocal(file, resourceType, resourceId, onProgress);
         console.log('✅ Local upload flow complete:', { key: response.key, resourceId: response.resourceId });
         return response;
-    } catch (err: any) {
+    } catch (err: unknown) {
         console.error('❌ Upload flow failed:', err);
         throw err;
     }

@@ -59,7 +59,7 @@ func validateFiles(files []File) error {
 	var total int
 	for _, file := range files {
 		path := filepath.Clean(file.Path)
-		if path == "." || filepath.IsAbs(path) || strings.HasPrefix(path, ".."+string(os.PathSeparator)) || !safePath.MatchString(file.Path) {
+		if path == "." || path == ".." || filepath.IsAbs(path) || strings.HasPrefix(file.Path, "/") || strings.HasPrefix(file.Path, "../") || strings.HasPrefix(path, "../") || !safePath.MatchString(file.Path) {
 			return fmt.Errorf("invalid project path: %s", file.Path)
 		}
 		total += len(file.Content)

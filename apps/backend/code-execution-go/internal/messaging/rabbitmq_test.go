@@ -16,3 +16,11 @@ func TestDecodeRequestUnwrapsNestEnvelopeAndNumericTeacherID(t *testing.T) {
 		t.Fatalf("expected numeric teacher ID to normalize to 12, got %q", request.TeacherID)
 	}
 }
+
+func TestDecodeRequestRejectsMalformedOrMissingPayload(t *testing.T) {
+	for _, body := range [][]byte{[]byte("not-json"), []byte(`{"payload":{"teacherId":{}}}`)} {
+		if _, err := decodeRequest(body); err == nil {
+			t.Fatalf("expected invalid request %s to be rejected", body)
+		}
+	}
+}

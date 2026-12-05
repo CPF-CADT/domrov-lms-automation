@@ -1,26 +1,22 @@
 import { useState, useCallback } from 'react';
 
-interface FormState {
-    [key: string]: any;
-}
-
 interface FormErrors {
     [key: string]: string;
 }
 
-interface UseFormReturn<T extends FormState> {
+interface UseFormReturn<T extends object> {
     values: T;
     errors: FormErrors;
     isSubmitting: boolean;
     handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
     handleSubmit: (onSubmit: (values: T) => Promise<void> | void) => (e: React.FormEvent) => Promise<void>;
-    setFieldValue: (field: string, value: any) => void;
+    setFieldValue: (field: keyof T, value: T[keyof T]) => void;
     setFieldError: (field: string, error: string) => void;
     resetForm: () => void;
     setErrors: (errors: FormErrors) => void;
 }
 
-export const useForm = <T extends FormState>(
+export const useForm = <T extends object>(
     initialValues: T,
     onValidate?: (values: T) => FormErrors
 ): UseFormReturn<T> => {
@@ -49,7 +45,7 @@ export const useForm = <T extends FormState>(
         [errors]
     );
 
-    const setFieldValue = useCallback((field: string, value: any) => {
+    const setFieldValue = useCallback((field: keyof T, value: T[keyof T]) => {
         setValues((prev) => ({
             ...prev,
             [field]: value,

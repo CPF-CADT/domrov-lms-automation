@@ -1,8 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
-import { Repository } from 'typeorm';
 import { AuthService } from '../src/auth/auth.service';
 import { UserEmailOtp } from '../src/entities/user-email-otp.entity';
 import { UserRefreshToken } from '../src/entities/user-refresh-token.entity';
@@ -47,6 +45,22 @@ describe('AuthService', () => {
   it('rejects login for an unverified user', async () => {
     users.findOne!.mockResolvedValue({ id: 1, email: 'sok@example.com', status: UserStatus.ACTIVE, isVerified: false } as User);
     await expect(service.login({ email: 'sok@example.com', password: 'P@ssword1' })).rejects.toThrow('User account is not verified');
+  });
+
+  it('awaits the account lookup and issues tokens for a verified user', async () => {
+    const password = await bcrypt.hash('P@ssword1', 10);
+    users.findOne.mockResolvedValue({ id: 7, email: 'sok@example.com', password, status: UserStatus.ACTIVE, isVerified: true });
+    await expect(service.login({ email: 'SOK@example.com', password: 'P@ssword1' })).resolves.toEqual({
+      accessToken: 'token-7', refreshToken: 'refresh-7', expiresIn: '20h',
+    });
+    expect(users.findOne).toHaveBeenCalledWith({ where: { email: 'sok@example.com' } });
+  });
+
+  it('rejects an incorrect password without creating a session', async () => {
+    const password = await bcrypt.hash('P@ssword1', 10);
+    users.findOne.mockResolvedValue({ id: 7, email: 'sok@example.com', password, status: UserStatus.ACTIVE, isVerified: true });
+    await expect(service.login({ email: 'sok@example.com', password: 'WrongP@ss1' })).rejects.toThrow('Invalid credentials');
+    expect((service as any).refreshTokens.save).not.toHaveBeenCalled();
   });
 
   it('resends verification through the existing auth database and mailer boundary', async () => {

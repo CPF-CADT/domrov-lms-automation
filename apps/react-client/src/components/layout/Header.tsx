@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { CTA_LINK, NAV_LINKS, type NavLinkItem } from "@/config/navigation";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/authState";
 import ProfileDropdown from "@/components/data-display/ProfileDropdown";
 
 // --- Helpers ---

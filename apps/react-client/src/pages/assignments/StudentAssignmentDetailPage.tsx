@@ -1,5 +1,8 @@
 "use client";
 
+import type { Resource } from "./components/SubmissionResources";
+import { errorDetails } from '@/utils/error';
+
 import { useState, useCallback, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { CheckCircle2, Loader2 } from "lucide-react";
@@ -35,7 +38,7 @@ export default function StudentAssignmentDetail() {
   const [error, setError] = useState<string | null>(null);
   const [draftSyncError, setDraftSyncError] = useState<string | null>(null);
   const [isSyncingResources, setIsSyncingResources] = useState(false);
-  const [selectedResource, setSelectedResource] = useState<any | null>(null);
+  const [selectedResource, setSelectedResource] = useState<Resource | null>(null);
   const [resourceViewerOpen, setResourceViewerOpen] = useState(false);
 
   // Helper function to update submission resources on backend
@@ -70,9 +73,9 @@ export default function StudentAssignmentDetail() {
         }));
         setUploadedFiles(files);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error updating submission resources:", err);
-      setDraftSyncError(err.message || "Failed to save submission changes.");
+      setDraftSyncError(errorDetails(err).message || "Failed to save submission changes.");
     } finally {
       setIsSyncingResources(false);
     }
@@ -99,11 +102,11 @@ export default function StudentAssignmentDetail() {
 
         if (submissionData) {
           // Merge basic status data immediately
-          setSubmission(submissionData as any);
+          setSubmission(submissionData as unknown as SubmissionViewerResponseDto);
 
           // Map resources from basic submission if available
           if (submissionData.resources && Array.isArray(submissionData.resources)) {
-            const files: UploadedFile[] = submissionData.resources.map((resource: any) => ({
+            const files: UploadedFile[] = submissionData.resources.map((resource) => ({
               resourceId: resource.id,
               name: resource.title || "Untitled",
               path: resource.url || "",
@@ -127,7 +130,7 @@ export default function StudentAssignmentDetail() {
 
               // Map resources from detailed submission (has the actual structure)
               if (detailedSubmission.resources && Array.isArray(detailedSubmission.resources)) {
-                const files: UploadedFile[] = detailedSubmission.resources.map((r: any) => ({
+                const files: UploadedFile[] = detailedSubmission.resources.map((r) => ({
                   resourceId: r.resource?.id,
                   name: r.resource?.title || "Untitled",
                   path: r.resource?.url || "",
@@ -138,7 +141,7 @@ export default function StudentAssignmentDetail() {
                 }));
                 setUploadedFiles(files);
               }
-            } catch (err: any) {
+            } catch (err: unknown) {
               console.warn("Could not fetch detailed submission:", err);
             }
           }
@@ -146,9 +149,9 @@ export default function StudentAssignmentDetail() {
           // No submission data at all, we're done loading
           setLoading(false);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Error fetching assignment or submission:", err);
-        setError(err.message || "Failed to load assignment details");
+        setError(errorDetails(err).message || "Failed to load assignment details");
         setLoading(false);
       }
     };
@@ -160,7 +163,7 @@ export default function StudentAssignmentDetail() {
     console.log("Upload complete:", data);
   }, []);
 
-  const handleViewResourceDetails = useCallback((resource: any) => {
+  const handleViewResourceDetails = useCallback((resource: Resource) => {
     setSelectedResource(resource);
     setResourceViewerOpen(true);
   }, []);
@@ -348,7 +351,7 @@ export default function StudentAssignmentDetail() {
                                 }));
                                 setUploadedFiles(files);
                               }
-                            } catch (err: any) {
+                            } catch (err: unknown) {
                               console.warn("Could not fetch detailed submission:", err);
                               // Fallback to basic submission data
                               setSubmission(submissionData as unknown as SubmissionViewerResponseDto);
@@ -372,7 +375,7 @@ export default function StudentAssignmentDetail() {
                       />
                     </section> : null}
 
-                    {submission?.resources?.length ? <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-lg font-bold text-slate-900">Submitted files</h2><div className="mt-4"><SubmissionResources resources={submission.resources.map((r: any) => ({ id: r.resource?.id || r.id, title: r.resource?.title || "Untitled", type: r.resource?.type || "OTHER", url: r.resource?.url }))} isViewOnly={Boolean(submission.evaluation?.isApproved || submission.status === "GRADED")} onViewDetails={handleViewResourceDetails} /></div></section> : null}
+                    {submission?.resources?.length ? <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-lg font-bold text-slate-900">Submitted files</h2><div className="mt-4"><SubmissionResources resources={submission.resources.map((r) => ({ id: r.resource?.id || r.id, title: r.resource?.title || "Untitled", type: r.resource?.type || "OTHER", url: r.resource?.url ?? undefined }))} isViewOnly={Boolean(submission.evaluation?.isApproved || submission.status === "GRADED")} onViewDetails={handleViewResourceDetails} /></div></section> : null}
 
                     <section id="feedback" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                       {submission?.evaluation?.isApproved ? <StudentEvaluationFeedback submission={submission} maxScore={assignment.maxScore || 0} assignmentTitle={assignment.title || "Assignment"} showSummary={false} /> : submission?.feedback ? <><h2 className="text-lg font-bold text-slate-900">Teacher feedback</h2><div className="mt-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm text-slate-700">{submission.feedback}</div></> : <><h2 className="text-lg font-bold text-slate-900">Score & feedback</h2><p className="mt-2 text-sm text-slate-600">Feedback will appear here after your assignment is reviewed.</p></>}

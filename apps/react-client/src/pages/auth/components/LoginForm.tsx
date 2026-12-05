@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import FormField from "@/components/forms/FormField";
 import PrimaryButton from "@/components/primitives/PrimaryButton";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/authState";
 import GoogleOAuthButton from "./GoogleOAuthButton";
 
 export default function LoginForm() {

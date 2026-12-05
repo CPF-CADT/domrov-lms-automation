@@ -12,7 +12,7 @@ describe('Academic RabbitMQ integration', () => {
     const module = await Test.createTestingModule({ providers: [{ provide: AI_RABBITMQ_CLIENT, useValue: { emit } }, EvaluationPublisher] }).compile();
     const publisher = module.get(EvaluationPublisher);
     // Avoid a broker dependency while still asserting the exact application payload.
-    await publisher.publishRequested({ evaluationId: 'eval-1', submissionId: 'sub-1', assignmentId: 'a-1', userId: 'u-1', resourceId: 'r-1', language: 'python' });
+    await publisher.publishRequested({ evaluationId: 'eval-1', submissionId: 'sub-1', assignmentId: 'a-1', userId: 'u-1', billingUserId: 'u-1', resourceId: 'r-1', language: 'python', assignmentTitle: 'Assignment', instruction: 'Complete it', maxScore: 100, rubric: [], files: [{ path: 'main.py', content: 'print(1)' }] });
     expect(emit).toHaveBeenCalledWith('evaluation.requested', expect.objectContaining({ eventType: 'evaluation.requested', idempotencyKey: 'evaluation:eval-1', payload: expect.objectContaining({ submissionId: 'sub-1' }) }));
   });
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { errorDetails } from '@/utils/error';
+
 import { useState } from "react";
 import FormInput from "@/components/primitives/FormInput";
 import Modal from "@/components/primitives/Modal";
@@ -30,8 +32,8 @@ export default function JoinClassModal({
       setCode("");
       setError("");
       onClose();
-    } catch (err: any) {
-      setError(err.message || "Failed to join class");
+    } catch (err: unknown) {
+      setError(errorDetails(err).message || "Failed to join class");
     }
   };
 

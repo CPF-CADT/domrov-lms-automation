@@ -1,3 +1,4 @@
+import { errorDetails } from '@/utils/error';
 import React, { useState, useEffect } from "react";
 import { Loader2, Trash2, CheckCircle2, XCircle } from "lucide-react";
 import { EyeIcon, EyeOffIcon } from "./Icons";
@@ -190,7 +191,7 @@ export default function AIEvaluationSettings({
         const resolvedEndpoint =
           form.apiEndpoint.trim() || DEFAULT_ENDPOINTS[form.provider] || "";
 
-        const payload: any = {
+        const payload: { provider: string; model: string; apiKey: string; label: string; apiEndpoint?: string } = {
           provider: form.provider.toLowerCase(),
           model: form.model,
           apiKey: form.apiKey,
@@ -209,9 +210,9 @@ export default function AIEvaluationSettings({
       }
 
       if (onSave) onSave(result);
-    } catch (err: any) {
-      const data = err?.response?.data;
-      const status = err?.response?.status;
+    } catch (err: unknown) {
+      const data = errorDetails(err)?.response?.data;
+      const status = errorDetails(err)?.response?.status;
       let msg = "Failed to save. Please try again.";
       if (data?.message) {
         const raw = data.message;
@@ -234,7 +235,7 @@ export default function AIEvaluationSettings({
       } else if (status === 400) msg = "Invalid request. Please check all fields and try again.";
       else if (status === 401) msg = "Session expired. Please log in again.";
       else if (status === 429) msg = "API quota exceeded. Please check your billing details.";
-      else if (err?.message) msg = err.message;
+      else if (errorDetails(err)?.message) msg = errorDetails(err).message ?? msg;
       console.error("Save AI config error:", data);
       setError(msg);
     } finally {

@@ -12,7 +12,7 @@ interface UseFilterReturn<T> {
     clearFilter: (key: string) => void;
 }
 
-export const useFilter = <T extends Record<string, any>>(
+export const useFilter = <T extends object>(
     data: T[],
     searchFields?: (keyof T)[],
     initialFilters?: FilterOptions

@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { io, type Socket } from "socket.io-client";
 import type { CreditPackageResponseDto } from "@/types/WalletTypes";
 import walletService from "@/services/WalletApi";
@@ -48,85 +48,6 @@ export default function CreditPurchaseClient() {
     const paymentSocketRef = useRef<Socket | null>(null);
     const paymentSuccessHandledRef = useRef<string | null>(null);
 
-    // Keep the authenticated socket scoped to the active QR and receipt flow.
-    useEffect(() => {
-        if (!isPaymentModalOpen || !paymentData) {
-            return;
-        }
-
-        const token = storage.get(STORAGE_KEYS.token);
-        if (!token) {
-            setPaymentError("Your session has expired. Sign in again to verify this payment.");
-            return;
-        }
-
-        const socket = io(API_BASE_URL, {
-            auth: { token },
-            reconnectionAttempts: Infinity,
-        });
-        paymentSocketRef.current = socket;
-        let statusRequestInFlight = false;
-        const reconcileStatus = async () => {
-            if (statusRequestInFlight || activePaymentIdRef.current !== paymentData.paymentId) return;
-            statusRequestInFlight = true;
-            try {
-                const current = await getPaymentStatus(paymentData.paymentId);
-                if (activePaymentIdRef.current !== paymentData.paymentId) return;
-                if (current.status === "paid") {
-                    socket.disconnect();
-                    if (paymentSocketRef.current === socket) paymentSocketRef.current = null;
-                    handlePaymentSuccess();
-                    void refreshPaymentHistory();
-                } else if (current.status === "verifying") {
-                    setIsCheckingStatus(true);
-                } else {
-                    setIsCheckingStatus(false);
-                    if (current.status === "failed") setPaymentError("Receipt verification failed. Please upload the receipt again.");
-                }
-            } catch {
-                // Status refresh is best-effort; keep the QR and receipt flow usable.
-            } finally {
-                statusRequestInFlight = false;
-            }
-        };
-        socket.on("connect", () => {
-            void reconcileStatus();
-        });
-        const onReturnToPage = () => void reconcileStatus();
-        window.addEventListener("focus", onReturnToPage);
-        window.addEventListener("online", onReturnToPage);
-        socket.on("connect_error", (err: Error) => {
-            if (err.message === "Authentication required" || err.message === "Invalid access token") {
-                setPaymentError("Your session has expired. Sign in again to verify this payment.");
-            }
-        });
-        socket.on("PAYMENT_STATUS", (event: PaymentStatusEvent) => {
-            if (!event.paymentId || event.paymentId !== activePaymentIdRef.current) return;
-            if (event.status === "VERIFYING") {
-                setIsCheckingStatus(true);
-                setPaymentError(null);
-            } else if (event.status === "PAID") {
-                socket.disconnect();
-                if (paymentSocketRef.current === socket) paymentSocketRef.current = null;
-                handlePaymentSuccess();
-                void refreshPaymentHistory();
-            } else {
-                setIsCheckingStatus(false);
-                setPaymentError(event.message || (event.status === "UNPAID"
-                    ? "No matching Bakong payment was found. Check the receipt and upload it again."
-                    : "Receipt verification failed. Please try again."));
-                if (paymentTimeoutRef.current) clearTimeout(paymentTimeoutRef.current);
-            }
-        });
-        return () => {
-            window.removeEventListener("focus", onReturnToPage);
-            window.removeEventListener("online", onReturnToPage);
-            socket.removeAllListeners();
-            socket.disconnect();
-            if (paymentSocketRef.current === socket) paymentSocketRef.current = null;
-        };
-    }, [isPaymentModalOpen, paymentData?.paymentId]);
-
     // --- Load Packages & Balance ---
     useEffect(() => {
         const loadInitialData = async () => {
@@ -140,21 +61,11 @@ export default function CreditPurchaseClient() {
                 ]);
 
                 const extractedBalance =
-                    (balanceData as any)?.credits ??
-                    (balanceData as any)?.availableCredits ??
-                    (balanceData as any)?.balance ??
-                    (balanceData as any)?.creditBalance ??
-                    (balanceData as any)?.data?.balance ??
-                    (balanceData as any)?.data?.creditBalance ?? 0;
+                    balanceData.credits;
 
                 setCurrentTokens(extractedBalance);
 
-                let rawPackages: any[] = [];
-                if (Array.isArray(packagesData)) {
-                    rawPackages = packagesData;
-                } else if (packagesData && typeof packagesData === "object") {
-                    rawPackages = (packagesData as any).data || (packagesData as any).items || [];
-                }
+                const rawPackages = packagesData;
 
                 // PostgreSQL numeric columns are often serialized as strings.
                 // Normalize API values here so rendering and payment calculations
@@ -164,7 +75,7 @@ export default function CreditPurchaseClient() {
                     .map(pkg => ({
                         ...pkg,
                         price: Number(pkg.price),
-                        credits: Number(pkg.credits ?? pkg.tokens ?? 0),
+                        credits: Number(pkg.credits ?? 0),
                         bonusCredits: Number(pkg.bonusCredits ?? 0),
                     }))
                     .filter(pkg => Number.isFinite(pkg.price) && Number.isFinite(pkg.credits));
@@ -205,13 +116,25 @@ export default function CreditPurchaseClient() {
         const pack = packages.find((p) => p.id.toString() === selectedPackId);
         if (pack) {
             summaryName = pack.name;
-            summaryTokens = (pack as any).credits || (pack as any).tokens || 0;
+            summaryTokens = pack.credits;
             summaryPrice = pack.price;
         }
     }
 
+    // --- Load Balance ---
+    const loadBalance = useCallback(async () => {
+        try {
+            const balanceData = await walletService.getWalletBalance();
+            const extractedBalance =
+                balanceData.credits;
+            setCurrentTokens(extractedBalance);
+        } catch (err) {
+            console.error("Failed to refresh balance:", err);
+        }
+    }, []);
+
     // --- Handle Payment Success ---
-    const handlePaymentSuccess = () => {
+    const handlePaymentSuccess = useCallback(() => {
         const paymentId = activePaymentIdRef.current;
         if (paymentId && paymentSuccessHandledRef.current === paymentId) return;
         if (paymentId) paymentSuccessHandledRef.current = paymentId;
@@ -234,26 +157,9 @@ export default function CreditPurchaseClient() {
             setPaymentTimeout(false);
             loadBalance();
         }, SUCCESS_DISPLAY_TIME);
-    };
+    }, [loadBalance]);
 
-    // --- Load Balance ---
-    const loadBalance = async () => {
-        try {
-            const balanceData = await walletService.getWalletBalance();
-            const extractedBalance =
-                (balanceData as any)?.credits ??
-                (balanceData as any)?.availableCredits ??
-                (balanceData as any)?.balance ??
-                (balanceData as any)?.creditBalance ??
-                (balanceData as any)?.data?.balance ??
-                (balanceData as any)?.data?.creditBalance ?? 0;
-            setCurrentTokens(extractedBalance);
-        } catch (err) {
-            console.error("Failed to refresh balance:", err);
-        }
-    };
-
-    const refreshPaymentHistory = async () => {
+    const refreshPaymentHistory = useCallback(async () => {
         setIsHistoryLoading(true);
         try {
             const result = await getPaymentHistory(1, 10);
@@ -264,7 +170,7 @@ export default function CreditPurchaseClient() {
         } finally {
             setIsHistoryLoading(false);
         }
-    };
+    }, []);
 
     const handleResumeReceiptUpload = (payment: UserPayment) => {
         if (payment.status !== 'pending') return;
@@ -305,7 +211,7 @@ export default function CreditPurchaseClient() {
 
     useEffect(() => {
         void refreshPaymentHistory();
-    }, []);
+    }, [refreshPaymentHistory]);
 
     // --- Setup a timeout for the socket response after a receipt is uploaded ---
     const setupPaymentTimeout = () => {
@@ -385,7 +291,7 @@ export default function CreditPurchaseClient() {
         }
     };
 
-    const handleRefreshPaymentStatus = async (quiet = false) => {
+    const handleRefreshPaymentStatus = useCallback(async (quiet = false) => {
         if (!paymentData) return;
         try {
             const current = await getPaymentStatus(paymentData.paymentId);
@@ -408,7 +314,7 @@ export default function CreditPurchaseClient() {
         } catch (err) {
             if (!quiet) setPaymentError(err instanceof Error ? err.message : "Unable to refresh payment status.");
         }
-    };
+    }, [paymentData, handlePaymentSuccess, refreshPaymentHistory]);
 
     // If a receipt is being checked while the socket is reconnecting, poll the
     // persisted status briefly so a lost event cannot strand a completed payment.
@@ -416,7 +322,86 @@ export default function CreditPurchaseClient() {
         if (!isPaymentModalOpen || !paymentData || !isCheckingStatus) return;
         const timer = setInterval(() => void handleRefreshPaymentStatus(true), 5000);
         return () => clearInterval(timer);
-    }, [isPaymentModalOpen, isCheckingStatus, paymentData?.paymentId]);
+    }, [isPaymentModalOpen, isCheckingStatus, paymentData, handleRefreshPaymentStatus]);
+
+    // Keep the authenticated socket scoped to the active QR and receipt flow.
+    useEffect(() => {
+        if (!isPaymentModalOpen || !paymentData) {
+            return;
+        }
+
+        const token = storage.get(STORAGE_KEYS.token);
+        if (!token) {
+            setPaymentError("Your session has expired. Sign in again to verify this payment.");
+            return;
+        }
+
+        const socket = io(API_BASE_URL, {
+            auth: { token },
+            reconnectionAttempts: Infinity,
+        });
+        paymentSocketRef.current = socket;
+        let statusRequestInFlight = false;
+        const reconcileStatus = async () => {
+            if (statusRequestInFlight || activePaymentIdRef.current !== paymentData.paymentId) return;
+            statusRequestInFlight = true;
+            try {
+                const current = await getPaymentStatus(paymentData.paymentId);
+                if (activePaymentIdRef.current !== paymentData.paymentId) return;
+                if (current.status === "paid") {
+                    socket.disconnect();
+                    if (paymentSocketRef.current === socket) paymentSocketRef.current = null;
+                    handlePaymentSuccess();
+                    void refreshPaymentHistory();
+                } else if (current.status === "verifying") {
+                    setIsCheckingStatus(true);
+                } else {
+                    setIsCheckingStatus(false);
+                    if (current.status === "failed") setPaymentError("Receipt verification failed. Please upload the receipt again.");
+                }
+            } catch {
+                // Status refresh is best-effort; keep the QR and receipt flow usable.
+            } finally {
+                statusRequestInFlight = false;
+            }
+        };
+        socket.on("connect", () => {
+            void reconcileStatus();
+        });
+        const onReturnToPage = () => void reconcileStatus();
+        window.addEventListener("focus", onReturnToPage);
+        window.addEventListener("online", onReturnToPage);
+        socket.on("connect_error", (err: Error) => {
+            if (err.message === "Authentication required" || err.message === "Invalid access token") {
+                setPaymentError("Your session has expired. Sign in again to verify this payment.");
+            }
+        });
+        socket.on("PAYMENT_STATUS", (event: PaymentStatusEvent) => {
+            if (!event.paymentId || event.paymentId !== activePaymentIdRef.current) return;
+            if (event.status === "VERIFYING") {
+                setIsCheckingStatus(true);
+                setPaymentError(null);
+            } else if (event.status === "PAID") {
+                socket.disconnect();
+                if (paymentSocketRef.current === socket) paymentSocketRef.current = null;
+                handlePaymentSuccess();
+                void refreshPaymentHistory();
+            } else {
+                setIsCheckingStatus(false);
+                setPaymentError(event.message || (event.status === "UNPAID"
+                    ? "No matching Bakong payment was found. Check the receipt and upload it again."
+                    : "Receipt verification failed. Please try again."));
+                if (paymentTimeoutRef.current) clearTimeout(paymentTimeoutRef.current);
+            }
+        });
+        return () => {
+            window.removeEventListener("focus", onReturnToPage);
+            window.removeEventListener("online", onReturnToPage);
+            socket.removeAllListeners();
+            socket.disconnect();
+            if (paymentSocketRef.current === socket) paymentSocketRef.current = null;
+        };
+    }, [isPaymentModalOpen, paymentData, handlePaymentSuccess, refreshPaymentHistory]);
 
     // --- Retry Payment ---
     const handleRetryPayment = () => {
@@ -490,7 +475,7 @@ export default function CreditPurchaseClient() {
                             {packages.map((pack) => {
                                 const isSelected = selectedPackId === pack.id.toString();
                                 const isPopular = pack.name?.toLowerCase().includes("student");
-                                const tokens = ((pack as any).credits || (pack as any).tokens || 0);
+                                const tokens = (pack.credits);
                                 return (
                                     <div
                                         key={pack.id}

@@ -5,6 +5,8 @@ import { AdminRoleGuard } from '../src/auth.guard';
 import { PaymentService } from '../src/payment.service';
 import { BakongProvider } from '../src/bakong.provider';
 import { PaymentGateway } from '../src/payment.gateway';
+import { PaymentProofOcrService } from '../src/payment-proof-ocr.service';
+import { PaymentEventsPublisher } from '../src/messaging/payment-events';
 import { CreditPackage, CreditReservation, IdempotencyRecord, Payment, WalletBalance, WalletTransaction } from '../src/entities';
 
 const repos = () => ({ find: jest.fn(), findOne: jest.fn(), save: jest.fn(), create: jest.fn((x: any) => x), remove: jest.fn(), createQueryBuilder: jest.fn() });
@@ -43,7 +45,7 @@ async function makeService(overrides: any = {}) {
     { provide: getRepositoryToken(WalletTransaction), useValue: overrides.transactions ?? repos() },
     { provide: getRepositoryToken(IdempotencyRecord), useValue: overrides.idempotency ?? repos() },
     { provide: DataSource, useValue: overrides.dataSource ?? {} },
-    { provide: BakongProvider, useValue: {} }, { provide: PaymentGateway, useValue: {} },
+    { provide: BakongProvider, useValue: {} }, { provide: PaymentGateway, useValue: {} }, { provide: PaymentProofOcrService, useValue: {} }, { provide: PaymentEventsPublisher, useValue: {} },
   ]}).compile();
   return module.get(PaymentService);
 }

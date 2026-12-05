@@ -1,6 +1,6 @@
 import { FileText, ExternalLink, Eye } from "lucide-react";
 
-interface Resource {
+export interface Resource {
     id: number;
     title: string;
     type: string;

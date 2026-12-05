@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { errorDetails } from '@/utils/error';
+
+import { useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, Loader2, ChevronUp, ChevronDown, RefreshCw, Sparkles, CheckCircle2, Download } from "lucide-react";
 import assessmentService from "@/services/assessmentService";
 import submissionService from "@/services/submissionService";
 import fileService from "@/services/fileService";
-import { useToast } from "@/components/Toast";
+import { useToast } from "@/hooks/useToast";
 import type { AssessmentListItemDto, TeamTrackingItemDto, IndividualTrackingItemDto } from "@/types/assessment";
 import type { TeamRosterItemDto, IndividualRosterItemDto, SubmissionViewerResponseDto } from "@/types/submission";
 import SubmissionCodeViewer from "./SubmissionCodeViewer";
@@ -49,7 +51,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
         setSearchParams(next);
     };
 
-    const fetchData = async (isRefresh = false) => {
+    const fetchData = useCallback(async (isRefresh = false) => {
         try {
             if (isRefresh) setRefreshing(true);
             else setLoading(true);
@@ -64,18 +66,18 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
             setAssignment(details);
             setTrackingData(Array.isArray(tracking) ? tracking : []);
             setRosterData(Array.isArray(roster) ? roster : []);
-        } catch (err) {
+        } catch {
             setError("Failed to load grading data.");
         } finally {
             if (isRefresh) setRefreshing(false);
             else setLoading(false);
         }
-    };
+    }, [assignmentId]);
 
     useEffect(() => {
         fetchData();
         // Removed auto-refresh to prevent UI from resetting while typing
-    }, [assignmentId]);
+    }, [fetchData]);
 
     // Load submission details when student is selected
     useEffect(() => {
@@ -120,7 +122,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
             setManualFeedback(submissionDetail.evaluation.feedback || "");
         } else {
             const current = trackingData.find((item) => {
-                const id = (item as any).userId ?? (item as any).studentId ?? (item as any).id;
+                const id = ("studentId" in item ? item.studentId : item.teamId);
                 return String(id) === String(selectedStudentId);
             });
             setManualScore(Number(current?.score ?? 0));
@@ -248,13 +250,13 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
                 } : current.evaluation,
             } : current);
             setTrackingData((items) => items.map((item) => {
-                const itemId = (item as any).userId ?? (item as any).studentId ?? (item as any).id;
+                const itemId = ("studentId" in item ? item.studentId : item.teamId);
                 return String(itemId) === String(selectedStudentId) ? { ...item, score: manualScore, feedback: manualFeedback } : item;
             }));
 
             showToast("✅ Score updated successfully!", "success");
-        } catch (err: any) {
-            const message = err?.response?.data?.message || err?.message || "Failed to update score";
+        } catch (err: unknown) {
+            const message = errorDetails(err)?.response?.data?.message || errorDetails(err)?.message || "Failed to update score";
             showToast(message, "error");
         } finally {
             setIsApproving(false);
@@ -283,8 +285,8 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
 
             showToast("✅ Grades posted to student successfully!", "success");
             setRefreshCurrent();
-        } catch (err: any) {
-            const message = err?.response?.data?.message || err?.message || "Failed to approve submission";
+        } catch (err: unknown) {
+            const message = errorDetails(err)?.response?.data?.message || errorDetails(err)?.message || "Failed to approve submission";
             showToast(message, "error");
         } finally {
             setIsApproving(false);
@@ -303,8 +305,8 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
             anchor.click();
             anchor.remove();
             URL.revokeObjectURL(url);
-        } catch (err: any) {
-            showToast(err?.response?.data?.message || "Could not download the submitted archive.", "error");
+        } catch (err: unknown) {
+            showToast(errorDetails(err)?.response?.data?.message || "Could not download the submitted archive.", "error");
         } finally {
             setIsDownloading(false);
         }

@@ -138,7 +138,7 @@ const AIUsageLogs = () => {
                 debouncedSearch || undefined,
                 dateFrom || undefined,
                 dateTo || undefined,
-                sortBy as any
+                sortBy as Parameters<typeof aiUsageLogService.fetchLogs>[5]
             );
 
             return {

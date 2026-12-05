@@ -10,7 +10,7 @@ interface GeneralTabProps {
 /**
  * GeneralTab - General feed showing quizzes and assignments.
  */
-export default function GeneralTab({ classId: _classId }: GeneralTabProps) {
+export default function GeneralTab({ classId }: GeneralTabProps) {
   // Mock data for assignments
   const assignments = [
     {
@@ -40,7 +40,7 @@ export default function GeneralTab({ classId: _classId }: GeneralTabProps) {
   ];
 
   return (
-    <div className="w-full max-w-none space-y-6">
+    <div data-class-id={classId} className="w-full max-w-none space-y-6">
       {/* Assignment Section */}
       <div className="bg-white rounded-lg border border-slate-200 p-6">
         <div className="flex items-center gap-2 mb-4">

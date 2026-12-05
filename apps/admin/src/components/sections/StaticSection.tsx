@@ -1,4 +1,4 @@
-import React, { useMemo, type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 
 interface StaticSectionProps {
     children: ReactNode;
@@ -36,16 +36,13 @@ const StaticSection: React.FC<StaticSectionProps> = ({
     role = 'banner',
     ariaLabel,
 }) => {
-    // Usememo ensures children are only created once
-    const memoizedChildren = useMemo(() => children, []);
-
     return (
         <div
             className={className}
             role={role}
             aria-label={ariaLabel}
         >
-            {memoizedChildren}
+            {children}
         </div>
     );
 };

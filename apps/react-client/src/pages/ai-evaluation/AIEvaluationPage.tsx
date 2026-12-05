@@ -19,7 +19,7 @@ export default function AIEvaluationPage() {
     evaluationService.getFreeEvaluationQuota().then(setFreeQuota).catch(() => setFreeQuota(null));
   }, []);
 
-  const handleSave = (config: any) => {
+  const handleSave = (config: unknown) => {
     console.log("AI Config saved:", config);
     // You can add additional save logic here, such as API calls
   };

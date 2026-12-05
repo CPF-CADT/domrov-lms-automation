@@ -5,6 +5,7 @@
 /tmp
 /files_cache_data
 /result
+**/coverage/
 
 # Logs
 logs
