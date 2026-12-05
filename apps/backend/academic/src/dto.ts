@@ -13,5 +13,12 @@ export class CreateAssignmentDto { @IsUUID() classId!: string; @IsOptional() @Is
 export class UpdateAssignmentDto { @IsOptional() @IsString() title?: string; @IsOptional() @IsString() instruction?: string; @IsOptional() @IsNumber() maxScore?: number; @IsOptional() @IsBoolean() aiEvaluationEnabled?: boolean; @IsOptional() @IsDateString() startAt?: string; @IsOptional() @IsDateString() dueAt?: string; @IsOptional() @IsBoolean() allowLate?: boolean; @IsOptional() @IsString() submissionType?: string; @IsOptional() @IsString() allowedSubmissionMethod?: string; @IsOptional() @IsInt() session?: number; @IsOptional() @IsBoolean() isPublic?: boolean; @IsOptional() @IsArray() rubrics?: RubricDto[]; @IsOptional() @IsArray() resources?: AssignmentResourceDto[]; }
 export class CreateSubmissionDto { @IsOptional() @IsUUID() resourceId?: string; @IsOptional() @IsString() language?: string; @IsOptional() @IsUUID() teamId?: string; @IsOptional() @IsString() githubUrl?: string; @IsOptional() @IsString() comments?: string; }
 export class GradeSubmissionDto { @IsNumber() score!: number; @IsOptional() @IsString() feedback?: string; }
-export class FeedbackDto { @IsString() feedback!: string; }
+export class FeedbackDto {
+  @IsOptional() @IsString() feedback?: string;
+  @IsOptional() @IsString() path?: string;
+  @IsOptional() startLine?: number;
+  @IsOptional() endLine?: number;
+  @IsOptional() @IsString() message?: string;
+  @IsOptional() @IsString() type?: string;
+}
 export class NotifyUploadDto { @IsString() key!: string; @IsString() filename!: string; @IsOptional() @IsString() contentType?: string; @IsOptional() @IsString() resourceType?: string; @IsOptional() @IsUUID() resourceId?: string; }

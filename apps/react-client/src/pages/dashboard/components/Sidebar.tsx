@@ -20,8 +20,8 @@ interface SidebarProps {
 export default function Sidebar({ items, activeId }: SidebarProps) {
   return (
     <aside className="w-16 bg-white border-r border-slate-200 flex flex-col items-center py-6 space-y-6">
-      <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center text-white font-black text-sm">
-        <span className="tracking-tight">DR</span>
+      <div aria-label="DOMROV" role="img" className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#101d4d] shadow-sm">
+        <span className="text-[17px] font-black leading-none tracking-[-0.12em] text-white">DR</span>
       </div>
       <nav className="flex flex-col items-center space-y-5">
         {items.map((item) => {

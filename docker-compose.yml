@@ -147,6 +147,7 @@ services:
       RABBITMQ_EVENTS_EXCHANGE: "${RABBITMQ_EVENTS_EXCHANGE:-domrov.events}"
       RABBITMQ_COMMANDS_EXCHANGE: "${RABBITMQ_COMMANDS_EXCHANGE:-domrov.commands}"
       RABBITMQ_EXECUTION_QUEUE: "domrov.code.execution.worker"
+      CODE_EXECUTION_URL: "http://code-execution:3005"
 
     volumes:
       - academic_files:/data/files

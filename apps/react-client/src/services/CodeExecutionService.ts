@@ -23,9 +23,9 @@ export async function startCodeExecution(input: {
 }
 
 export async function getCodeExecution(executionId: string): Promise<ExecutionResult> {
-  return (await axiosInstance.get(`/execution-runs/${executionId}`)).data;
+  return (await axiosInstance.get(`/executions/${executionId}`)).data;
 }
 
 export async function cancelCodeExecution(executionId: string): Promise<void> {
-  await axiosInstance.post(`/execution-runs/${executionId}/cancel`);
+  await axiosInstance.post(`/executions/${executionId}/cancel`);
 }

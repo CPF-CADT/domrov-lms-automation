@@ -143,6 +143,7 @@ export interface SubmissionViewerResponseDto {
   assessment: AssessmentBasicInfoDto | null;
   evaluation: EvaluationResponseDto | null;
   resources: SubmissionResourceDto[];
+  feedback?: string | null;
 }
 
 // My Submission Response

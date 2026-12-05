@@ -74,7 +74,13 @@ export async function gradeSubmission(submissionId: string | number, data: Grade
  * Add line-by-line feedback to a submission (Teacher)
  */
 export async function addFeedback(submissionId: number, data: FeedbackItemDto): Promise<AddFeedbackResponseDto> {
-    const response = (await axiosInstance.post(`/submissions/${submissionId}/feedback`, data)).data;
+    const response = (await axiosInstance.post(`/submissions/${submissionId}/feedback`, {
+        path: data.path,
+        startLine: data.startLine,
+        endLine: data.endLine,
+        message: data.message,
+        type: data.type,
+    })).data;
     return response.data;
 }
 

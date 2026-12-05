@@ -1,4 +1,5 @@
-import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req, UseGuards, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { IsArray, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { randomUUID } from 'crypto';
 import AdmZip from 'adm-zip';
@@ -43,6 +44,22 @@ export class ExecutionController {
       files: input.files,
     });
     return { executionId, status: 'QUEUED' };
+  }
+
+  @Get(':executionId')
+  async result(@Param('executionId') executionId: string, @Req() request: AuthenticatedRequest, @Res() response: Response) {
+    const upstream = await fetch(`${process.env.CODE_EXECUTION_URL ?? 'http://code-execution:3005'}/executions/${executionId}`, {
+      headers: { Authorization: request.headers.authorization ?? '' },
+    });
+    response.status(upstream.status).send(await upstream.text());
+  }
+
+  @Post(':executionId/cancel')
+  async cancel(@Param('executionId') executionId: string, @Req() request: AuthenticatedRequest, @Res() response: Response) {
+    const upstream = await fetch(`${process.env.CODE_EXECUTION_URL ?? 'http://code-execution:3005'}/executions/${executionId}/cancel`, {
+      method: 'POST', headers: { Authorization: request.headers.authorization ?? '' },
+    });
+    response.status(upstream.status).send(await upstream.text());
   }
 
   @Get('submission/:submissionId/folder-structure')

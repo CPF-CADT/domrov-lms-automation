@@ -286,7 +286,16 @@ export class AcademicService {
     logger.info('academic.submission.graded', 'Submission graded');
     return saved;
   }
-  async addFeedback(id: string, input: FeedbackDto, actorId: string) { return this.grade(id, { score: Number((await this.submissions.findOneBy({ id }))?.score ?? 0), feedback: input.feedback }, actorId); }
+  async addFeedback(id: string, input: FeedbackDto, actorId: string) {
+    const submission = await this.submissions.findOneBy({ id });
+    if (!submission) throw new NotFoundException('Submission not found');
+    const assignment = await this.assignments.findOneBy({ id: submission.assignmentId });
+    if (!assignment) throw new NotFoundException('Assignment not found');
+    await this.requireInstructor(assignment.classId, actorId);
+    const linePrefix = input.path ? `${input.type ?? 'Feedback'} on ${input.path}${input.startLine ? `:${input.startLine}${input.endLine && input.endLine !== input.startLine ? `-${input.endLine}` : ''}` : ''}: ` : '';
+    submission.feedback = `${submission.feedback ? `${submission.feedback}\n` : ''}${linePrefix}${input.message ?? input.feedback ?? ''}`.trim();
+    return this.submissions.save(submission);
+  }
   async getSubmissionForUser(id: string, userId: string) { const actorId = String(userId); const s = await this.submissions.findOneBy({ id }); if (!s) throw new NotFoundException('Submission not found'); const a = await this.assignments.findOneBy({ id: s.assignmentId }); if (!a) throw new NotFoundException('Assignment not found'); if (String(s.userId) !== actorId) await this.requireInstructor(a.classId, actorId); return s; }
 
   async getDashboardStats() {

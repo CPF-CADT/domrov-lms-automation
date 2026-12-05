@@ -86,7 +86,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
 
         const rosterItem = rosterData.find(item => {
             const id = "userId" in item ? item.userId : item.id;
-            return id === selectedStudentId;
+            return String(id) === String(selectedStudentId);
         });
 
         if (!rosterItem?.submissionId) {
@@ -183,7 +183,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
         if (selectedStudentId === null) return;
         const rosterItem = rosterData.find(item => {
             const id = "userId" in item ? item.userId : item.id;
-            return id === selectedStudentId;
+            return String(id) === String(selectedStudentId);
         });
         if (rosterItem?.submissionId) {
             setSubmissionLoading(true);
@@ -212,7 +212,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
 
             const rosterItem = rosterData.find(item => {
                 const id = "userId" in item ? item.userId : item.id;
-                return id === selectedStudentId;
+                return String(id) === String(selectedStudentId);
             });
 
             if (!rosterItem || !rosterItem.submissionId) {
@@ -270,7 +270,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
 
             const rosterItem = rosterData.find(item => {
                 const id = "userId" in item ? item.userId : item.id;
-                return id === selectedStudentId;
+                return String(id) === String(selectedStudentId);
             });
 
             if (!rosterItem || !rosterItem.submissionId) {
@@ -345,7 +345,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
     if (selectedStudentId !== null) {
         const selectedItem = trackingData.find(item => {
             const id = "studentId" in item ? item.studentId : item.teamId;
-            return id === selectedStudentId;
+            return String(id) === String(selectedStudentId);
         });
 
         const currentEvaluation = submissionDetail?.evaluation;
@@ -353,7 +353,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
         const isApproved = submissionDetail?.evaluation?.isApproved;
         const selectedRosterItem = rosterData.find(item => {
             const id = "userId" in item ? item.userId : item.id;
-            return id === selectedStudentId;
+            return String(id) === String(selectedStudentId);
         });
         const selectedSubmissionId = selectedRosterItem?.submissionId ?? submissionDetail?.id;
 

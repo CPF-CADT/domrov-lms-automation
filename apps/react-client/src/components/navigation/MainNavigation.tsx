@@ -38,7 +38,9 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ activeId }) => {
   return (
     <aside className="flex h-screen w-20 min-w-[80px] shrink-0 flex-col items-center space-y-6 overflow-y-auto border-r border-slate-200 bg-white py-6">
       <div className="mb-8 flex h-10 w-10 items-center justify-center">
-        <img src="/assets/DOMROV.png" alt="DOMROV" className="h-full w-full object-contain" />
+        <div aria-label="DOMROV" role="img" className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#101d4d] shadow-sm">
+          <span className="text-[17px] font-black leading-none tracking-[-0.12em] text-white">DR</span>
+        </div>
       </div>
       <nav className="flex flex-col items-center space-y-5">
         {navItems.map((item) => {
