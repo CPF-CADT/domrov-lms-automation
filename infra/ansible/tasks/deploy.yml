@@ -74,4 +74,7 @@
     pull: never
     wait: true
     wait_timeout: 120
-  when: runtime_config.results[0].changed
+  when:
+    - runtime_config is defined
+    - (runtime_config.results | default([]) | length) > 0
+    - runtime_config.results[0].changed | default(false)
