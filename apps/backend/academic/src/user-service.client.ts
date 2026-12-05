@@ -23,7 +23,7 @@ export class UserServiceError extends Error {
 
 @Injectable()
 export class UserServiceClient {
-  private readonly baseUrl = (process.env.USER_SERVICE_URL ?? 'http://user-service:3001').replace(/\/$/, '');
+  private readonly baseUrl = (process.env.USER_SERVICE_URL ?? 'http://user:3001').replace(/\/$/, '');
   private readonly timeoutMs = Number(process.env.USER_SERVICE_TIMEOUT_MS ?? 3000);
 
   async getProfile(userId: string, context: RequestContext = {}): Promise<UserProfile | undefined> {
