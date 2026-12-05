@@ -53,10 +53,10 @@ describe('Academic functional parity', () => {
   });
 
   it('joins a class by its legacy join code without touching Auth data', async () => {
-    const cls = { id: 'class-1', joinCode: 'ABC123', ownerId: 'teacher-1' };
+    const cls = { id: 'class-1', name: 'Algorithms', joinCode: 'ABC123', ownerId: 'teacher-1' };
     const { service, repos } = await serviceWith({ classes: { findOneBy: jest.fn().mockResolvedValue(cls) }, enrollments: { findOneBy: jest.fn().mockResolvedValue(undefined) } });
     const result = await service.joinClass({ joinCode: 'abc123' }, 'student-1');
-    expect(result).toEqual(expect.objectContaining({ classId: 'class-1', userId: 'student-1', role: 'student' }));
+    expect(result).toEqual(expect.objectContaining({ classId: 'class-1', className: 'Algorithms' }));
     expect(repos.enrollments.save).toHaveBeenCalled();
   });
 

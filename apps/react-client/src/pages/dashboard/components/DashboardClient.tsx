@@ -11,6 +11,7 @@ import { useDashboardFilters } from "@/hooks/useDashboardFilters";
 import classService from "@/services/classService";
 import type { ClassCard } from "@/types/classCard";
 import { routes } from "@/lib/routes";
+import Swal from "sweetalert2";
 
 export default function DashboardClient() {
   const navigate = useNavigate();
@@ -75,7 +76,12 @@ export default function DashboardClient() {
     async (code: string) => {
       try {
         const result = await classService.joinClassByCode({ joinCode: code });
-        alert(`Successfully joined class: ${result.className}`);
+        await Swal.fire({
+          icon: "success",
+          title: "Class joined",
+          text: `Successfully joined class: ${result.className}`,
+          confirmButtonText: "OK",
+        });
         // Refresh class list
         const classes = await classService.getMyClasses();
         const mappedClasses: ClassCard[] = classes.map((c) => ({
@@ -91,7 +97,12 @@ export default function DashboardClient() {
         }));
         setClassList(mappedClasses);
       } catch (err) {
-        alert(err instanceof Error ? err.message : "Failed to join class");
+        await Swal.fire({
+          icon: "error",
+          title: "Unable to join class",
+          text: err instanceof Error ? err.message : "Failed to join class",
+          confirmButtonText: "OK",
+        });
       }
       setIsJoinModalOpen(false);
     },

@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import AdmZip from 'adm-zip';
 import { extname } from 'node:path';
 import { logger } from './logging';
-import { ClassResponseDto, StudentResponseDto, AssignmentTrackingResponseDto, UserProfileResponseDto } from './response-dto';
+import { ClassResponseDto, JoinClassResponseDto, StudentResponseDto, AssignmentTrackingResponseDto, UserProfileResponseDto } from './response-dto';
 import { RequestContext, UserProfile, UserServiceClient } from './user-service.client';
 
 const EVALUATION_SOURCE_EXTENSIONS = new Set(['.py', '.js', '.jsx', '.ts', '.tsx', '.java', '.c', '.h', '.cpp', '.hpp', '.go', '.rb', '.php', '.cs', '.html', '.css', '.sql', '.txt']);
@@ -129,10 +129,14 @@ export class AcademicService {
     const cls = await this.classes.findOneBy({ joinCode: input.joinCode.toUpperCase() });
     if (!cls) throw new NotFoundException('Class not found');
     const existing = await this.enrollments.findOneBy({ classId: cls.id, userId });
-    if (existing) return existing;
+    if (existing) return this.joinClassView(cls, existing.createdAt);
     const enrollment = await this.enrollments.save(this.enrollments.create({ classId: cls.id, userId, role: 'student', status: 'active' }));
     logger.info('academic.enrollment.created', 'Class enrollment created');
-    return enrollment;
+    return this.joinClassView(cls, enrollment.createdAt);
+  }
+
+  private joinClassView(cls: AcademicClass, joinedAt: Date): JoinClassResponseDto {
+    return { classId: cls.id, className: cls.name, joinedAt };
   }
   async listStudents(classId: string, actorId: string, context: RequestContext = {}) {
     await this.requireMember(classId, actorId);

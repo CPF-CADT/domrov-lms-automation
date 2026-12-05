@@ -26,6 +26,12 @@ export class ClassResponseDto {
   role?: string;
 }
 
+export class JoinClassResponseDto {
+  classId!: string;
+  className!: string;
+  joinedAt!: Date;
+}
+
 export class AssignmentTrackingResponseDto {
   submissionId!: string;
   userId!: number;
