@@ -56,6 +56,7 @@ jobs:
         if: always()
         run: docker compose -f integration-testing/compose.integration.yml down --volumes --remove-orphans
   image:
+    needs: [test, rabbitmq-integration]
     uses: ./.github/workflows/_image-ci.yml
     with:
       context: apps/backend/user

@@ -26,6 +26,7 @@ jobs:
     with:
       service: code-execution-go
   image:
+    needs: test
     uses: ./.github/workflows/_image-ci.yml
     with:
       context: apps/backend/code-execution-go

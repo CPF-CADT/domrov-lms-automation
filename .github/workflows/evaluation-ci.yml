@@ -25,6 +25,7 @@ jobs:
     with:
       service: evaluation
   image:
+    needs: test
     uses: ./.github/workflows/_image-ci.yml
     with:
       context: apps/backend/evaluation
