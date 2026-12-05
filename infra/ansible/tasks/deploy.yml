@@ -23,8 +23,15 @@
     project_name: domrov-prod
     files: [infra/deploy/compose.prod.yml]
     env_files: [.env.production]
-    services: [user, academic-service, payment-service]
+    services: [user, academic-service, payment-service, evaluation-service, code-execution]
     policy: missing
+- name: Initialize schemas managed by service startup
+  community.docker.docker_compose_v2:
+    services: [evaluation-service, code-execution]
+    state: present
+    pull: missing
+    wait: true
+    wait_timeout: 180
 - name: Apply pending application migrations
   ansible.builtin.command:
     chdir: "{{ deploy_root }}"
