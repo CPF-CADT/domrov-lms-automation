@@ -15,4 +15,4 @@ COPY --from=build /app/dist ./dist
 RUN mkdir -p /data/files && chown -R node:node /data
 USER node
 EXPOSE 3002
-CMD ["node", "dist/src/main.js"]
+CMD ["sh", "-c", "npm run migration:run && exec node dist/src/main.js"]
