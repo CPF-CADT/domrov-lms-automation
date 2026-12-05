@@ -66,7 +66,6 @@ export class AuthService {
 
   async login(input: LoginRequest) {
     const startedAt = performance.now();
-<<<<<<< HEAD
     let stage: AuthLoginStage = 'account_lookup';
     try {
       const user = await this.users.findOne({
@@ -93,15 +92,6 @@ export class AuthService {
       });
       throw error;
     }
-=======
-    const user = await this.users.findOne({ where: { email: input.email.toLowerCase() } });
-    if (!user || user.status !== UserStatus.ACTIVE) throw new UnauthorizedException('Invalid credentials');
-    if (!user.isVerified) throw new BadRequestException('User account is not verified');
-    if (!(await bcrypt.compare(input.password, user.password))) throw new UnauthorizedException('Invalid credentials');
-    const tokens = await this.issueTokens(user);
-    logger.info('auth.login_succeeded', 'User login succeeded', { duration_ms: performance.now() - startedAt });
-    return tokens;
->>>>>>> be3df159ce6dee296ffcf63831ef9d0e1716b64d
   }
 
   // error demo

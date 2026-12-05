@@ -20,5 +20,6 @@ jobs:
     with:
       context: apps/backend/code-execution-go
       image: domrov-code-execution
+      runtime: go
     secrets:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
