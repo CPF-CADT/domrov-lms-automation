@@ -189,7 +189,7 @@ func (s *server) executions(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "Execution queue unavailable")
 		return
 	}
-	writeJSON(w, 202, map[string]string{"executionId": req.ExecutionID, "status": execution.Queued})
+	writeJSON(w, 202, execution.QueuedResponse{ExecutionID: req.ExecutionID, Status: execution.Queued})
 }
 
 func (s *server) executionByID(w http.ResponseWriter, r *http.Request) {
@@ -214,7 +214,7 @@ func (s *server) executionByID(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 403, "Execution access denied")
 			return
 		}
-		writeJSON(w, 200, result)
+		writeJSON(w, 200, result.Response())
 		return
 	}
 	if r.Method == http.MethodPost && strings.HasSuffix(id, "/cancel") {
@@ -238,7 +238,7 @@ func (s *server) executionByID(w http.ResponseWriter, r *http.Request) {
 		}
 		cancel()
 		s.logger.Log(r.Context(), slog.LevelInfo, "execution.cancel.requested", "Requested execution cancellation")
-		writeJSON(w, http.StatusAccepted, map[string]string{"executionId": executionID, "status": execution.Cancelled})
+		writeJSON(w, http.StatusAccepted, execution.CancelledResponse{ExecutionID: executionID, Status: execution.Cancelled})
 		return
 	}
 	writeError(w, 405, "Method not allowed")
