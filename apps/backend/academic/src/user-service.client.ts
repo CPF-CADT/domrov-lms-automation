@@ -33,7 +33,9 @@ export class UserServiceClient {
   }
 
   async getProfiles(userIds: string[], context: RequestContext = {}): Promise<Map<string, UserProfile>> {
-    const uniqueUserIds = [...new Set(userIds.map(String))];
+    const uniqueUserIds = [...new Set(userIds
+      .map((userId) => Number(userId))
+      .filter((userId) => Number.isInteger(userId) && userId > 0))];
     if (!uniqueUserIds.length) return new Map();
     const response = await this.request('/users/profiles/batch', {
       method: 'POST',

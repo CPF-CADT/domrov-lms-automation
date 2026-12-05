@@ -30,12 +30,12 @@ describe('UserServiceClient', () => {
   });
 
   it('deduplicates batch IDs and tolerates missing profiles', async () => {
-    const fetchMock = jest.fn().mockResolvedValue(response(200, { profiles: [{ userId: 'u1', firstName: 'Ada' }] }));
+    const fetchMock = jest.fn().mockResolvedValue(response(200, { profiles: [{ userId: 1, firstName: 'Ada' }] }));
     global.fetch = fetchMock;
-    const result = await new UserServiceClient().getProfiles(['u1', 'u1', 'u2']);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({ userIds: ['u1', 'u2'] });
-    expect(result.get('u1')?.firstName).toBe('Ada');
-    expect(result.has('u2')).toBe(false);
+    const result = await new UserServiceClient().getProfiles(['1', '1', '2']);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({ userIds: [1, 2] });
+    expect(result.get('1')?.firstName).toBe('Ada');
+    expect(result.has('2')).toBe(false);
   });
 
   it('reports timeout and upstream errors', async () => {
