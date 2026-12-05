@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 export interface RequestContext {
   requestId?: string;
   traceId?: string;
+  authorization?: string;
 }
 
 export interface UserProfile {
@@ -51,6 +52,7 @@ export class UserServiceClient {
       const headers = new Headers(init.headers);
       if (context.requestId) headers.set('X-Request-Id', context.requestId);
       if (context.traceId) headers.set('X-Trace-Id', context.traceId);
+      if (context.authorization) headers.set('Authorization', context.authorization);
       const response = await fetch(`${this.baseUrl}${path}`, { ...init, headers, signal: controller.signal });
       if (!response.ok && response.status !== 404) throw new UserServiceError(`User Service request failed with status ${response.status}`, response.status);
       return response;

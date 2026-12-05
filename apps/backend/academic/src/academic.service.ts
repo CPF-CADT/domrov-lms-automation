@@ -534,9 +534,10 @@ export class AcademicService {
     return { id: entity.id, name: entity.name, description: entity.description, coverImageUrl: entity.coverImageUrl, ownerId: entity.ownerId, owner, joinCode: entity.joinCode, memberCount, role: role === 'teacher' ? 'Teacher' : role === 'student' ? 'Student' : role };
   }
 
-  private profileView(profile: UserProfile): UserProfileResponseDto { return { id: profile.userId, userId: profile.userId, firstName: profile.firstName, lastName: profile.lastName, email: profile.email, profilePictureUrl: profile.profilePictureUrl }; }
-  private studentView(enrollment: Enrollment, profile?: UserProfile): StudentResponseDto { return { id: enrollment.id, classId: enrollment.classId, userId: enrollment.userId, status: enrollment.status, role: enrollment.role, createdAt: enrollment.createdAt, ...(profile ? this.profileView(profile) : {}) }; }
-  private trackingView(submission: Submission, profile?: UserProfile): AssignmentTrackingResponseDto { const firstName = profile?.firstName; const lastName = profile?.lastName; return { submissionId: submission.id, userId: String(submission.userId), studentId: String(submission.userId), name: `${firstName ?? ''} ${lastName ?? ''}`.trim() || `Student ${submission.userId}`, firstName, lastName, email: profile?.email, profilePictureUrl: profile?.profilePictureUrl, status: submission.status, score: submission.score, feedback: submission.feedback }; }
+  private publicUserId(userId: string): number { return Number(userId); }
+  private profileView(profile: UserProfile): UserProfileResponseDto { const userId = this.publicUserId(profile.userId); return { id: profile.userId, userId, firstName: profile.firstName, lastName: profile.lastName, email: profile.email, profilePictureUrl: profile.profilePictureUrl }; }
+  private studentView(enrollment: Enrollment, profile?: UserProfile): StudentResponseDto { return { ...(profile ? this.profileView(profile) : {}), id: enrollment.id, classId: enrollment.classId, userId: this.publicUserId(enrollment.userId), status: enrollment.status, role: enrollment.role, createdAt: enrollment.createdAt }; }
+  private trackingView(submission: Submission, profile?: UserProfile): AssignmentTrackingResponseDto { const firstName = profile?.firstName; const lastName = profile?.lastName; const userId = this.publicUserId(String(submission.userId)); return { submissionId: submission.id, userId, studentId: userId, name: `${firstName ?? ''} ${lastName ?? ''}`.trim() || `Student ${submission.userId}`, firstName, lastName, email: profile?.email, profilePictureUrl: profile?.profilePictureUrl, status: submission.status, score: submission.score, feedback: submission.feedback }; }
 }
 
 export { AsyncEvaluationClient };

@@ -11,7 +11,7 @@ export function requestContext(request: AuthenticatedRequest) {
     const value = request.headers[name];
     return Array.isArray(value) ? value[0] : value;
   };
-  return { requestId: header('x-request-id'), traceId: header('x-trace-id') };
+  return { requestId: header('x-request-id'), traceId: header('x-trace-id'), authorization: header('authorization') };
 }
 
 @Injectable()

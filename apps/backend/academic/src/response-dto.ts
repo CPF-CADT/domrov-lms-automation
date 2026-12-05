@@ -1,7 +1,5 @@
-import { UserProfile } from './user-service.client';
-
-export class UserProfileResponseDto implements UserProfile {
-  userId!: string;
+export class UserProfileResponseDto {
+  userId!: number;
   id?: string;
   firstName?: string;
   lastName?: string;
@@ -30,8 +28,8 @@ export class ClassResponseDto {
 
 export class AssignmentTrackingResponseDto {
   submissionId!: string;
-  userId!: string;
-  studentId!: string;
+  userId!: number;
+  studentId!: number;
   name!: string;
   firstName?: string;
   lastName?: string;

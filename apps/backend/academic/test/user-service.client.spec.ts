@@ -21,11 +21,12 @@ describe('UserServiceClient', () => {
   it('looks up a single profile and propagates request context', async () => {
     const fetchMock = jest.fn().mockResolvedValue(response(200, { id: 'u1', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.test', profilePictureUrl: '/ada.png' }));
     global.fetch = fetchMock;
-    await expect(new UserServiceClient().getProfile('u1', { requestId: 'req-1', traceId: 'trace-1' })).resolves.toEqual({ userId: 'u1', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.test', profilePictureUrl: '/ada.png' });
+    await expect(new UserServiceClient().getProfile('u1', { requestId: 'req-1', traceId: 'trace-1', authorization: 'Bearer test-token' })).resolves.toEqual({ userId: 'u1', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.test', profilePictureUrl: '/ada.png' });
     expect(fetchMock).toHaveBeenCalledWith('http://users.test/users/u1/profile', expect.objectContaining({ headers: expect.any(Headers) }));
     const headers = fetchMock.mock.calls[0][1].headers as Headers;
     expect(headers.get('x-request-id')).toBe('req-1');
     expect(headers.get('x-trace-id')).toBe('trace-1');
+    expect(headers.get('authorization')).toBe('Bearer test-token');
   });
 
   it('deduplicates batch IDs and tolerates missing profiles', async () => {
