@@ -33,3 +33,12 @@ func TestImageForRejectsUnsupportedLanguage(t *testing.T) {
 		t.Fatal("expected unsupported language to be rejected")
 	}
 }
+
+func TestExecutionWorkingDirectoryUsesCommonProjectFolder(t *testing.T) {
+	if got := executionWorkingDirectory([]File{{Path: "code/main.cpp"}, {Path: "code/input.txt"}}); got != "/runner/code" {
+		t.Fatalf("expected code workspace, got %q", got)
+	}
+	if got := executionWorkingDirectory([]File{{Path: "main.cpp"}}); got != "/runner" {
+		t.Fatalf("expected root workspace, got %q", got)
+	}
+}

@@ -6,7 +6,6 @@ interface ExecutionTerminalProps { submissionId: string | number; files: Executi
 interface TerminalEntry { command: string; result?: ExecutionResult; error?: string; }
 
 const terminalStates = new Set(['QUEUED', 'RUNNING']);
-const prompt = 'teacher@domrov:/workspace$';
 const languageStorageKey = 'domrov.execution.language';
 const languageCommands: Record<string, string> = {
   python: 'python main.py', node: 'node main.js', c: 'gcc main.c -o main && ./main',
@@ -23,14 +22,23 @@ function languageForFiles(files: ExecutionProjectFile[]): string | null {
   return null;
 }
 
+function projectRoot(files: ExecutionProjectFile[]): string | null {
+  for (const root of ['code', 'user']) {
+    if (files.length > 0 && files.every((file) => file.path.startsWith(`${root}/`))) return root;
+  }
+  return null;
+}
+
 function commandForFiles(language: string, files: ExecutionProjectFile[]): string {
   const source = files.find((file) => /\.(cpp|cc|cxx|c|py|js|mjs|cjs|java)$/i.test(file.path))?.path;
-  if (!source) return languageCommands[language] ?? 'run';
-  if (language === 'cpp') return `g++ ${source} -o program && ./program`;
-  if (language === 'c') return `gcc ${source} -o program && ./program`;
-  if (language === 'python') return `python ${source}`;
-  if (language === 'node') return `node ${source}`;
-  if (language === 'java') return `javac ${source} && java ${source.replace(/\.java$/i, '')}`;
+  const root = projectRoot(files);
+  const runnableSource = root && source?.startsWith(`${root}/`) ? source.slice(root.length + 1) : source;
+  if (!runnableSource) return languageCommands[language] ?? 'run';
+  if (language === 'cpp') return `g++ ${runnableSource} -o program && ./program`;
+  if (language === 'c') return `gcc ${runnableSource} -o program && ./program`;
+  if (language === 'python') return `python ${runnableSource}`;
+  if (language === 'node') return `node ${runnableSource}`;
+  if (language === 'java') return `javac ${runnableSource} && java ${runnableSource.replace(/\.java$/i, '')}`;
   return languageCommands[language] ?? 'run';
 }
 
@@ -43,6 +51,8 @@ function resultText(result: ExecutionResult) {
 }
 
 export default function ExecutionTerminal({ submissionId, files }: ExecutionTerminalProps) {
+  const root = projectRoot(files);
+  const prompt = `teacher@domrov:/workspace${root ? `/${root}` : ''}$`;
   const [language, setLanguage] = useState(() => {
     const inferred = languageForFiles(files);
     if (inferred) return inferred;

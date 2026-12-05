@@ -134,7 +134,7 @@ func (s Sandbox) Run(parent context.Context, req Request) Result {
 	// executable filesystem. Docker Desktop can mount host bind volumes with
 	// noexec semantics, which makes freshly compiled binaries fail with
 	// "Permission denied" even though compilation succeeds.
-	command := "cp -a /workspace/. /runner/ && cd /runner && " + req.Command
+	command := "cp -a /workspace/. /runner/ && cd " + executionWorkingDirectory(req.Files) + " && " + req.Command
 	args := []string{"run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", fmt.Sprintf("%dm", memoryMb), "--cpus", cpu, "--pids-limit", "64", "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m", "--tmpfs", "/runner:rw,exec,nosuid,size=64m", "-v", workspace + ":/workspace:ro", "-w", "/runner", image, "sh", "-lc", command}
 	cmd := exec.CommandContext(ctx, s.DockerBinary, args...)
 	cmd.Stdin = strings.NewReader(req.Stdin)
@@ -172,6 +172,23 @@ func (s Sandbox) Run(parent context.Context, req Request) Result {
 		result.ErrorCode = "RUNTIME_ERROR"
 	}
 	return result
+}
+
+func executionWorkingDirectory(files []File) string {
+	for _, root := range []string{"code", "user"} {
+		prefix := root + "/"
+		allInRoot := len(files) > 0
+		for _, file := range files {
+			if !strings.HasPrefix(file.Path, prefix) {
+				allInRoot = false
+				break
+			}
+		}
+		if allInRoot {
+			return "/runner/" + root
+		}
+	}
+	return "/runner"
 }
 
 func truncate(value string, limit int) string {
