@@ -16,9 +16,10 @@ function query(service, database, sql) {
 
 const checks = [
   ['User migrations', 'auth-db', 'auth_db', 'SELECT count(*) FROM migrations', '3'],
-  ['Academic migrations', 'academic-db', 'academic_db', 'SELECT count(*) FROM migrations', '6'],
+  ['Academic migrations', 'academic-db', 'academic_db', 'SELECT count(*) FROM migrations', '7'],
   ['Academic assignment resources', 'academic-db', 'academic_db', "SELECT count(*) FROM information_schema.tables WHERE table_name = 'assignment_resources'", '1'],
   ['Academic rubric criterion', 'academic-db', 'academic_db', "SELECT count(*) FROM information_schema.columns WHERE table_name = 'rubrics' AND column_name = 'criterion'", '1'],
+  ['Academic submission approval', 'academic-db', 'academic_db', "SELECT count(*) FROM information_schema.columns WHERE table_name = 'submissions' AND column_name = 'is_approved'", '1'],
   ['Payment migrations', 'payment-db', 'payment_db', 'SELECT count(*) FROM migrations', '5'],
   ['Payment description column', 'payment-db', 'payment_db', "SELECT count(*) FROM information_schema.columns WHERE table_name = 'credit_packages' AND column_name = 'description'", '1'],
   ['Evaluation table', 'evaluation-db', 'evaluation_db', "SELECT count(*) FROM information_schema.tables WHERE table_name = 'evaluations'", '1'],
