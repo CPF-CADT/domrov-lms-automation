@@ -83,13 +83,17 @@ export class ExecutionController {
     const buffer = Buffer.concat(chunks);
     if (resource.title.toLowerCase().endsWith('.zip') || resource.contentType === 'application/zip') {
       const zip = new AdmZip(buffer);
-      return zip.getEntries().filter(entry => !entry.isDirectory && this.safeSnapshotPath(entry.entryName)).map(entry => ({ path: entry.entryName.replace(/\\/g, '/'), content: entry.getData().toString('utf8') }));
+      return zip.getEntries().filter(entry => !entry.isDirectory && this.safeSnapshotPath(entry.entryName)).map(entry => ({ path: entry.entryName.replace(/\\/g, '/'), content: entry.getData().toString('utf8') })).filter(file => !this.isMacOsMetadataPath(file.path));
     }
     return [{ path: resource.title, content: buffer.toString('utf8') }];
   }
 
   private safeSnapshotPath(value: string): boolean {
     return !!value && !value.startsWith('/') && !value.split('/').some(part => part === '..' || part === '');
+  }
+
+  private isMacOsMetadataPath(value: string): boolean {
+    return value.split('/').some((part) => part.toLowerCase() === '__macosx' || part === '.DS_Store' || part.startsWith('._'));
   }
 
   private toTree(files: SnapshotFile[]): SnapshotNode {

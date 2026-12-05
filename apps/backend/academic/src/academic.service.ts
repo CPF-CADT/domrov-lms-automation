@@ -484,7 +484,7 @@ export class AcademicService {
       let declaredSourceBytes = 0;
       for (const entry of zip.getEntries()) {
         const path = entry.entryName.replace(/\\/g, '/');
-        if (entry.isDirectory || path.startsWith('/') || path.split('/').some((part) => part === '..') || !EVALUATION_SOURCE_EXTENSIONS.has(extname(path).toLowerCase())) continue;
+        if (entry.isDirectory || path.startsWith('/') || path.split('/').some((part) => part === '..') || this.isMacOsMetadataPath(path) || !EVALUATION_SOURCE_EXTENSIONS.has(extname(path).toLowerCase())) continue;
         declaredSourceBytes += entry.header.size;
         if (declaredSourceBytes > MAX_EVALUATION_SOURCE_BYTES) throw new BadRequestException('Source files in this archive exceed the 80 KB AI evaluation limit');
         candidates.push({ path, content: entry.getData().toString('utf8') });
@@ -512,6 +512,10 @@ export class AcademicService {
       rubric: await this.rubrics.findBy({ assignmentId: assignment.id }),
       files,
     };
+  }
+
+  private isMacOsMetadataPath(path: string): boolean {
+    return path.split('/').some((part) => part.toLowerCase() === '__macosx' || part === '.DS_Store' || part.startsWith('._'));
   }
 
   async getSubmission(id: string, userId: string) {
