@@ -68,7 +68,7 @@ if (process.env.SMOKE_ALLOW_WRITES === '1') {
 
   const project = process.env.TEST_COMPOSE_PROJECT;
   if (project) {
-    assert.match(project, /^domrov-[a-z0-9-]+(?:-test|-ci)$/);
+    assert.match(project, /^domrov-(?:[a-z0-9]+-)*(?:test|ci)$/);
     const otp = execFileSync('docker', [
       'compose', '-p', project, 'exec', '-T', 'auth-db',
       'psql', '-U', 'domrov', '-d', 'auth_db', '-Atc',

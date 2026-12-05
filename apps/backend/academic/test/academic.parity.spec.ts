@@ -15,6 +15,7 @@ async function serviceWith(overrides: Record<string, unknown> = {}) {
     teams: repository(overrides.teams as Record<string, unknown>), members: repository(overrides.members as Record<string, unknown>),
     assignments: repository(overrides.assignments as Record<string, unknown>), rubrics: repository(overrides.rubrics as Record<string, unknown>),
     resources: repository(overrides.resources as Record<string, unknown>), submissions: repository(overrides.submissions as Record<string, unknown>),
+    assignmentResources: repository(overrides.assignmentResources as Record<string, unknown>),
   };
   const repoProviders = [[AcademicClass, repos.classes], [Enrollment, repos.enrollments], [Team, repos.teams], [TeamMember, repos.members],
     [Assignment, repos.assignments], [Rubric, repos.rubrics], [Resource, repos.resources], [Submission, repos.submissions], [AssignmentResource, repository()]]

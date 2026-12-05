@@ -85,6 +85,7 @@ Invoke-RestMethod -Headers @{ Authorization = "Basic $token" } -Uri 'http://127.
 Use a fresh Compose project with ports 3001-3005, 5672, and 15672 free. The project name keeps its databases separate from development data. The database script checks migrations, table creation, email uniqueness, and transaction rollback. The API script checks all five services, authorization, validation, User registration, and a real User token used at Academic, Payment, and Evaluation.
 
 ```powershell
+$env:NODE_ENV = 'test' # User service retains the OTP without an SMTP server.
 docker compose -p domrov-checklist-test up -d --wait auth-db academic-db payment-db evaluation-db execution-db rabbitmq
 docker compose -p domrov-checklist-test exec -T rabbitmq rabbitmqctl await_startup --timeout 60
 docker compose -p domrov-checklist-test exec -T rabbitmq rabbitmqctl import_definitions /etc/rabbitmq/definitions.json

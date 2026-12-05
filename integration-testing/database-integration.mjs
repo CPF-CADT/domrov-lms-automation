@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
 const project = process.env.TEST_COMPOSE_PROJECT;
-if (!project || !/^domrov-[a-z0-9-]+(?:-test|-ci)$/.test(project)) {
+if (!project || !/^domrov-(?:[a-z0-9]+-)*(?:test|ci)$/.test(project)) {
   throw new Error('Set TEST_COMPOSE_PROJECT to a disposable Compose project ending in -test or -ci');
 }
 
