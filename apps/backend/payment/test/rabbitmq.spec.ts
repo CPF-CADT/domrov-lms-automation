@@ -9,7 +9,7 @@ describe('Payment RabbitMQ integration', () => {
     const emit = jest.fn().mockReturnValue(of(undefined));
     const publisher = new PaymentEventsPublisher({ emit } as any);
     await publisher.publish('payment.completed', { paymentId: 'pay-1', userId: 'u-1' }, 'pay-1');
-    expect(emit).toHaveBeenCalledWith('payment.completed', expect.objectContaining({ eventType: 'payment.completed', correlationId: 'pay-1', idempotencyKey: 'payment-event:pay-1:payment.completed', payload: { paymentId: 'pay-1', userId: 'u-1' } }));
+    expect(emit).toHaveBeenCalledWith('payment.completed', expect.objectContaining({ eventType: 'payment.completed', correlationId: expect.stringMatching(/^[0-9a-f-]{36}$/i), idempotencyKey: 'payment-event:pay-1:payment.completed', payload: { paymentId: 'pay-1', userId: 'u-1' } }));
   });
 
   it('handles credit.reserve and acknowledges successful requests', async () => {

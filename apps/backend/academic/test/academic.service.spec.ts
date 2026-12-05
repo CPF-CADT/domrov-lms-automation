@@ -11,6 +11,7 @@ describe('AcademicService', () => {
     const enrollment = { ...repo(), findOneBy: jest.fn().mockResolvedValue({ classId: 'c1', userId: 'u1', status: 'active' }) };
     const module = await Test.createTestingModule({ providers: [AcademicService, { provide: 'EvaluationClient', useValue: evaluation }, ...[[AcademicClass, repo()], [Enrollment, enrollment], [Team, repo()], [TeamMember, repo()], [Assignment, { ...repo(), findOneBy: jest.fn().mockResolvedValue(assignment) }], [Rubric, repo()], [Resource, { ...repo(), findOneBy: jest.fn().mockResolvedValue({ id: 'r1' }) }], [Submission, submissions]].map(([token, value]) => ({ provide: getRepositoryToken(token as any), useValue: value }))] }).compile();
     const service = module.get(AcademicService);
+    jest.spyOn(service as any, 'buildEvaluationContext').mockResolvedValue({ billingUserId: 'u1', assignmentTitle: 'Assignment', instruction: 'Complete it', maxScore: 100, rubric: [], files: [{ path: 'main.py', content: 'print(1)' }] });
     const result = await service.createSubmission('a1', { resourceId: 'r1', language: 'python' }, 'u1');
     expect(submissions.save).toHaveBeenCalled(); expect(evaluation.requestEvaluation).toHaveBeenCalledWith(expect.objectContaining({ submissionId: 'generated-id' })); expect(result.status).toBe('queued');
   });
@@ -18,7 +19,9 @@ describe('AcademicService', () => {
   it('returns pending when the AI boundary is unavailable after persistence', async () => {
     const submissions = repo(); const evaluation = { requestEvaluation: jest.fn().mockRejectedValue(new Error('offline')) };
     const module = await Test.createTestingModule({ providers: [AcademicService, { provide: 'EvaluationClient', useValue: evaluation }, ...[[AcademicClass, repo()], [Enrollment, { ...repo(), findOneBy: jest.fn().mockResolvedValue({ classId: 'c1', userId: 'u1', status: 'active' }) }], [Team, repo()], [TeamMember, repo()], [Assignment, { ...repo(), findOneBy: jest.fn().mockResolvedValue({ id: 'a1', classId: 'c1', aiEvaluationEnabled: true }) }], [Rubric, repo()], [Resource, { ...repo(), findOneBy: jest.fn().mockResolvedValue({ id: 'r1' }) }], [Submission, submissions]].map(([token, value]) => ({ provide: getRepositoryToken(token as any), useValue: value }))] }).compile();
-    const result = await module.get(AcademicService).createSubmission('a1', { resourceId: 'r1' }, 'u1');
+    const service = module.get(AcademicService);
+    jest.spyOn(service as any, 'buildEvaluationContext').mockResolvedValue({ billingUserId: 'u1', assignmentTitle: 'Assignment', instruction: 'Complete it', maxScore: 100, rubric: [], files: [{ path: 'main.py', content: 'print(1)' }] });
+    const result = await service.createSubmission('a1', { resourceId: 'r1' }, 'u1');
     expect(result.status).toBe('pending'); expect(submissions.save).toHaveBeenCalledTimes(2);
   });
 });

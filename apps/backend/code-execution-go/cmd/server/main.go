@@ -256,7 +256,20 @@ type claims struct{ subject string }
 func claimsFromRequest(r *http.Request, secret string) (claims, bool) {
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	parts := strings.Split(token, ".")
-	if len(parts) != 3 {
+	if len(parts) != 3 || secret == "" {
+		return claims{}, false
+	}
+	var header struct {
+		Alg string `json:"alg"`
+	}
+	headerBytes, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil || json.Unmarshal(headerBytes, &header) != nil || header.Alg != "HS256" {
+		return claims{}, false
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(parts[0] + "." + parts[1]))
+	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil || !hmac.Equal(mac.Sum(nil), sig) {
 		return claims{}, false
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
@@ -265,8 +278,10 @@ func claimsFromRequest(r *http.Request, secret string) (claims, bool) {
 	}
 	var body struct {
 		Sub json.RawMessage `json:"sub"`
+		Exp int64           `json:"exp"`
+		Nbf *int64          `json:"nbf"`
 	}
-	if json.Unmarshal(raw, &body) != nil || len(body.Sub) == 0 {
+	if json.Unmarshal(raw, &body) != nil || len(body.Sub) == 0 || body.Exp <= time.Now().Unix() || (body.Nbf != nil && *body.Nbf > time.Now().Unix()) {
 		return claims{}, false
 	}
 	var subject string
@@ -278,12 +293,6 @@ func claimsFromRequest(r *http.Request, secret string) (claims, bool) {
 		subject = strconv.FormatInt(numeric, 10)
 	}
 	if subject == "" {
-		return claims{}, false
-	}
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(parts[0] + "." + parts[1]))
-	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
-	if err != nil || !hmac.Equal(mac.Sum(nil), sig) {
 		return claims{}, false
 	}
 	return claims{subject: subject}, true

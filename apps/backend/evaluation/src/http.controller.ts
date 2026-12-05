@@ -2,7 +2,7 @@ import { CanActivate, Controller, ExecutionContext, ForbiddenException, Get, Not
 import { EvaluationService } from './evaluation.service';
 import { UserAiJwtGuard } from './user-ai.guard';
 
-class AdminEvaluationGuard implements CanActivate {
+export class AdminEvaluationGuard implements CanActivate {
   canActivate(context: ExecutionContext) {
     const user = context.switchToHttp().getRequest<{ user?: { role?: string } }>().user;
     if (!user) throw new UnauthorizedException('Authentication required');
@@ -23,8 +23,17 @@ export class HttpController {
     if (!request.user?.sub) throw new UnauthorizedException('Authenticated user is missing');
     return this.evaluations.freeQuota(String(request.user.sub));
   }
-  @Get('evaluations/:evaluationId') async get(@Param('evaluationId') id: string) { const record = await this.evaluations.find(id); if (!record) throw new NotFoundException('Evaluation not found'); return record; }
-  @Get('admin/status') status() { return this.evaluations.list(); }
+  @Get('evaluations/:evaluationId')
+  @UseGuards(UserAiJwtGuard)
+  async get(@Param('evaluationId') id: string, @Req() request: { user?: { sub?: string } }) {
+    if (!request.user?.sub) throw new UnauthorizedException('Authenticated user is missing');
+    const record = await this.evaluations.find(id);
+    if (!record || record.userId !== String(request.user.sub)) throw new NotFoundException('Evaluation not found');
+    return record;
+  }
+  @Get('admin/status')
+  @UseGuards(UserAiJwtGuard, AdminEvaluationGuard)
+  status() { return this.evaluations.list(); }
 
   @Get('admin/evaluations')
   @UseGuards(UserAiJwtGuard, AdminEvaluationGuard)

@@ -7,7 +7,7 @@ export class Evaluation {
   @PrimaryColumn('uuid') evaluationId!: string;
   @Column('uuid') submissionId!: string;
   @Column('uuid', { nullable: true }) assignmentId?: string;
-  @Column('uuid') userId!: string;
+  @Column({ type: 'varchar' }) userId!: string;
   @Column({ name: 'billing_user_id', type: 'varchar', nullable: true }) billingUserId?: string;
   @Column() language!: string;
   @Column({ nullable: true }) resourceKey?: string;

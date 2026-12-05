@@ -80,11 +80,10 @@ export class AuthService {
     const startedAt = performance.now();
     let stage: AuthLoginStage = 'account_lookup';
     try {
-      const user = this.users.findOne({
+      const user = await this.users.findOne({
         where: { email: input.email.toLowerCase() },
-      }) as any;
+      });
       stage = 'account_record';
-      user.email.toLowerCase();
       if (!user || user.status !== UserStatus.ACTIVE) throw new UnauthorizedException('Invalid credentials');
       if (!user.isVerified) throw new BadRequestException('User account is not verified');
       stage = 'password_verification';

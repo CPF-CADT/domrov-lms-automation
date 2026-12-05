@@ -1,21 +1,30 @@
 {
   "rabbit_version": "3.13.0",
-  "users": [], "vhosts": [{"name":"/"}], "permissions": [], "topic_permissions": [], "parameters": [], "global_parameters": [], "policies": [],
+  "users": [], "vhosts": [{"name":"/"}], "permissions": [], "topic_permissions": [], "parameters": [], "global_parameters": [],
+  "policies": [
+    {"vhost":"/","name":"evaluation-dead-letter","pattern":"^domrov\\.evaluation\\.(events|worker)$","apply-to":"queues","definition":{"dead-letter-exchange":"domrov.dead"},"priority":1}
+  ],
   "queues": [
     {"name":"domrov.evaluation.events","vhost":"/","durable":true,"auto_delete":false,"arguments":{}},
     {"name":"domrov.evaluation.worker","vhost":"/","durable":true,"auto_delete":false,"arguments":{}},
+    {"name":"domrov.evaluation.dead","vhost":"/","durable":true,"auto_delete":false,"arguments":{}},
+    {"name":"domrov.code.execution.worker","vhost":"/","durable":true,"auto_delete":false,"arguments":{}},
     {"name":"domrov.payment.commands","vhost":"/","durable":true,"auto_delete":false,"arguments":{}},
     {"name":"domrov.academic.evaluation.completed","vhost":"/","durable":true,"auto_delete":false,"arguments":{}},
     {"name":"domrov.auth.notifications","vhost":"/","durable":true,"auto_delete":false,"arguments":{}}
   ],
   "exchanges": [
     {"name":"domrov.events","vhost":"/","type":"topic","durable":true,"auto_delete":false,"internal":false,"arguments":{}},
-    {"name":"domrov.commands","vhost":"/","type":"topic","durable":true,"auto_delete":false,"internal":false,"arguments":{}}
+    {"name":"domrov.commands","vhost":"/","type":"topic","durable":true,"auto_delete":false,"internal":false,"arguments":{}},
+    {"name":"domrov.dead","vhost":"/","type":"topic","durable":true,"auto_delete":false,"internal":false,"arguments":{}}
   ],
   "bindings": [
     {"source":"domrov.events","vhost":"/","destination":"domrov.evaluation.events","destination_type":"queue","routing_key":"evaluation.requested","arguments":{}},
     {"source":"domrov.events","vhost":"/","destination":"domrov.evaluation.worker","destination_type":"queue","routing_key":"evaluation.job","arguments":{}},
+    {"source":"domrov.dead","vhost":"/","destination":"domrov.evaluation.dead","destination_type":"queue","routing_key":"evaluation.*","arguments":{}},
     {"source":"domrov.events","vhost":"/","destination":"domrov.academic.evaluation.completed","destination_type":"queue","routing_key":"evaluation.completed","arguments":{}},
+    {"source":"domrov.events","vhost":"/","destination":"domrov.academic.evaluation.completed","destination_type":"queue","routing_key":"evaluation.failed","arguments":{}},
+    {"source":"domrov.events","vhost":"/","destination":"domrov.code.execution.worker","destination_type":"queue","routing_key":"code.execution.requested","arguments":{}},
     {"source":"domrov.commands","vhost":"/","destination":"domrov.payment.commands","destination_type":"queue","routing_key":"credit.*","arguments":{}},
     {"source":"domrov.events","vhost":"/","destination":"domrov.auth.notifications","destination_type":"queue","routing_key":"notification.requested","arguments":{}}
   ],
