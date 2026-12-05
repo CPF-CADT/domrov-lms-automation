@@ -19,7 +19,7 @@
     set -eu
     root_device="$(findmnt -n -o SOURCE /)"
     parent="$(lsblk -no PKNAME "$root_device")"
-    part="$(lsblk -no PARTNUM "$root_device")"
+    part="$(lsblk -no PARTN "$root_device")"
     growpart "/dev/${parent}" "$part" || true
     case "$(findmnt -n -o FSTYPE /)" in
       ext2|ext3|ext4) resize2fs "$root_device" ;;
