@@ -17,7 +17,8 @@ describe('HttpController access control', () => {
   it('returns a caller-owned evaluation', async () => {
     const record = { evaluationId: 'e1', userId: 'user-1', status: 'completed' };
     evaluations.find.mockResolvedValue(record);
-    await expect(controller.get('e1', { user: { sub: 'user-1' } })).resolves.toBe(record);
+    await expect(controller.get('e1', { user: { sub: 'user-1' } })).resolves.toEqual(expect.objectContaining({ evaluationId: 'e1', status: 'completed' }));
+    await expect(controller.get('e1', { user: { sub: 'user-1' } })).resolves.not.toHaveProperty('userId');
   });
 
   it('requires an authenticated subject for quota and evaluation reads', () => {

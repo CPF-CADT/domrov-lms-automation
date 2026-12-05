@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, Req,
 import { IsBoolean, IsNumber, IsOptional, IsString, Length, Min, MinLength } from 'class-validator';
 import { AdminRoleGuard, JwtBoundaryGuard } from './auth.guard';
 import { PaymentService, assertUser } from './payment.service';
+import { toAdminTransactionResponse, toCreditPackageResponse } from './response.dto';
 
 class CreditPackageDto {
   @IsString() @MinLength(1) name!: string;
@@ -26,10 +27,10 @@ class WalletAdjustmentDto {
 export class AdminWalletController {
   constructor(private readonly service: PaymentService) {}
 
-  @Post('packages') async createPackage(@Body() body: CreditPackageDto) { return { success: true, data: await this.service.adminCreatePackage(body) }; }
-  @Get('packages') async listPackages() { return { success: true, data: await this.service.adminListPackages() }; }
-  @Patch('packages/:id') async updatePackage(@Param('id') id: string, @Body() body: Partial<CreditPackageDto>) { return { success: true, data: await this.service.adminUpdatePackage(id, body) }; }
-  @Patch('packages/:id/toggle') async togglePackage(@Param('id') id: string) { return { success: true, data: await this.service.adminTogglePackage(id) }; }
+  @Post('packages') async createPackage(@Body() body: CreditPackageDto) { return { success: true, data: toCreditPackageResponse(await this.service.adminCreatePackage(body)) }; }
+  @Get('packages') async listPackages() { return { success: true, data: (await this.service.adminListPackages()).map(toCreditPackageResponse) }; }
+  @Patch('packages/:id') async updatePackage(@Param('id') id: string, @Body() body: Partial<CreditPackageDto>) { return { success: true, data: toCreditPackageResponse(await this.service.adminUpdatePackage(id, body)) }; }
+  @Patch('packages/:id/toggle') async togglePackage(@Param('id') id: string) { return { success: true, data: toCreditPackageResponse(await this.service.adminTogglePackage(id)) }; }
   @Delete('packages/:id') async deletePackage(@Param('id') id: string) { return { success: true, data: await this.service.adminDeletePackage(id) }; }
 
   @Post('adjust') async adjust(@Req() req: any, @Headers('idempotency-key') key: string, @Body() body: WalletAdjustmentDto) {
@@ -41,6 +42,6 @@ export class AdminWalletController {
   }
 
   @Get('transactions/:transactionId') async transaction(@Param('transactionId') id: string) {
-    return { success: true, data: await this.service.adminGetTransaction(id) };
+    return { success: true, data: toAdminTransactionResponse(await this.service.adminGetTransaction(id)) };
   }
 }

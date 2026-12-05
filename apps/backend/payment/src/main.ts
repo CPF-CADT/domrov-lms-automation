@@ -3,10 +3,9 @@ import { startTelemetry } from './telemetry';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { ClientProxy, MicroserviceOptions, Transport } from '@nestjs/microservices';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { Observable, Subscription } from 'rxjs';
 import { installFatalLogging, installHttpLogging, logger, nestLogger, withLogContext } from './logging';
-import { PAYMENT_EVENTS_CLIENT } from './messaging/payment-events';
 
 function observeRabbitStatus(status: Observable<string>, operation: string): Subscription {
   return status.subscribe((outcome) => withLogContext({}, () => {
@@ -56,7 +55,6 @@ async function bootstrap(): Promise<void> {
       },
     });
     subscriptions.add(observeRabbitStatus(commands.status, 'consume'));
-    subscriptions.add(observeRabbitStatus(app.get<ClientProxy>(PAYMENT_EVENTS_CLIENT).status, 'publish'));
     await app.startAllMicroservices();
 
     operation = 'listen_http';

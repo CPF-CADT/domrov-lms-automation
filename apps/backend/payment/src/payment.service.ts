@@ -1,12 +1,12 @@
-import { ConflictException, Injectable, NotFoundException, BadRequestException, UnauthorizedException, Optional, HttpException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, BadRequestException, UnauthorizedException, HttpException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, Not, QueryFailedError, Repository } from 'typeorm';
 import { CreditPackage, CreditReservation, IdempotencyRecord, Payment, WalletBalance, WalletTransaction } from './entities';
 import { BakongProvider, PaymentCurrency } from './bakong.provider';
 import { PaymentGateway } from './payment.gateway';
-import { PaymentEventsPublisher } from './messaging/payment-events';
 import { PaymentProofOcrService } from './payment-proof-ocr.service';
+import { toUserPaymentResponse, toUserTransactionResponse } from './response.dto';
 import { logger } from './logging';
 
 @Injectable()
@@ -22,7 +22,6 @@ export class PaymentService {
     private readonly provider: BakongProvider,
     private readonly gateway: PaymentGateway,
     private readonly proofOcr: PaymentProofOcrService,
-    @Optional() private readonly events?: PaymentEventsPublisher,
   ) {}
 
   async wallet(userId: string) { const wallet = await this.wallets.findOne({ where: { userId } }); return wallet ?? this.wallets.save(this.wallets.create({ userId, availableCredits: 0, reservedCredits: 0 })); }
@@ -31,20 +30,20 @@ export class PaymentService {
     const safePage = Math.max(1, page);
     const safeLimit = Math.min(100, Math.max(1, limit));
     const [items, total] = await this.transactions.findAndCount({ where: { userId }, order: { createdAt: 'DESC' }, skip: (safePage - 1) * safeLimit, take: safeLimit });
-    return { transactions: items, pagination: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) } };
+    return { transactions: items.map(toUserTransactionResponse), pagination: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) } };
   }
 
   async userPayments(userId: string, page = 1, limit = 10) {
     const safePage = Math.max(1, page);
     const safeLimit = Math.min(100, Math.max(1, limit));
     const [items, total] = await this.payments.findAndCount({ where: { userId, status: Not('cancelled') }, order: { createdAt: 'DESC' }, skip: (safePage - 1) * safeLimit, take: safeLimit });
-    return { payments: items.map(payment => this.mapUserPayment(payment)), pagination: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) } };
+    return { payments: items.map(toUserPaymentResponse), pagination: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) } };
   }
 
   async userPaymentStatus(userId: string, paymentId: string) {
     const payment = await this.payments.findOne({ where: { id: paymentId, userId, status: Not('cancelled') } });
     if (!payment) throw new NotFoundException('Payment not found');
-    return this.mapUserPayment(payment);
+    return toUserPaymentResponse(payment);
   }
 
   async deletePendingPayment(userId: string, paymentId: string) {
@@ -60,19 +59,6 @@ export class PaymentService {
     });
     logger.info('payment.cancel', 'Pending payment cancellation completed', { outcome: 'completed', duration_ms: performance.now() - started });
     return response;
-  }
-
-  private mapUserPayment(payment: Payment) {
-    return {
-      id: payment.id,
-      packageName: payment.packageNameSnapshot ?? 'Credit package',
-      amount: Number(payment.amount),
-      currency: payment.currency,
-      credits: Number(payment.creditsSnapshot ?? 0),
-      status: payment.status === 'completed' ? 'paid' : payment.status,
-      createdAt: payment.createdAt,
-      updatedAt: payment.updatedAt,
-    };
   }
 
   async adminListPackages() { return this.packages.find({ order: { sortOrder: 'ASC', price: 'ASC' } }); }
@@ -241,7 +227,6 @@ export class PaymentService {
       if (result.responseCode !== 0 || !result.data) {
         await this.restorePending(paymentId);
         this.gateway.sendStatus(userId, paymentId, 'UNPAID', 'No matching completed Bakong transaction was found. Check the receipt and try again.');
-        void this.events?.publish('payment.failed', { paymentId, userId, reason: 'transaction-not-found' }, `${paymentId}:unpaid`);
         logger.info('payment.verify', 'Payment receipt had no matching transaction', {
           outcome: 'not_found', duration_ms: performance.now() - started,
         });
@@ -271,7 +256,6 @@ export class PaymentService {
       operation = 'credit_wallet';
       await this.creditSuccessfulPayment(payment, result.data as unknown as Record<string, unknown>);
       this.gateway.sendStatus(userId, paymentId, 'PAID');
-      void this.events?.publish('payment.completed', { paymentId, userId, amount: Number(payment.amount), currency: payment.currency }, paymentId);
       logger.info('payment.verify', 'Payment receipt verified', { outcome: 'completed', duration_ms: performance.now() - started });
       return { paymentId, status: 'PAID', extractedHash: hash };
     } catch (error) {
@@ -326,7 +310,7 @@ export class PaymentService {
       const wallet = await manager.findOne(WalletBalance, { where: { userId: reservation.userId }, lock: { mode: 'pessimistic_write' } }); if (!wallet) throw new NotFoundException('Wallet not found');
       wallet.reservedCredits = Math.max(0, Number(wallet.reservedCredits) - Number(reservation.amount)); if (status === 'released') wallet.availableCredits = Number(wallet.availableCredits) + Number(reservation.amount); await manager.save(wallet);
       reservation.status = status; await manager.save(reservation); await manager.save(manager.create(WalletTransaction, { userId: reservation.userId, amount: Number(reservation.amount), type: status, reason: 'ai-evaluation', referenceId: reservation.referenceId }));
-      const response = { reservationId: id, status }; await manager.save(manager.create(IdempotencyRecord, { key, operation: `${status}-credits`, statusCode: 200, response })); void this.events?.publish(`credit.${status === 'committed' ? 'committed' : 'released'}`, { reservationId: id, userId: reservation.userId, amount: Number(reservation.amount), referenceId: reservation.referenceId }, id); return response;
+      const response = { reservationId: id, status }; await manager.save(manager.create(IdempotencyRecord, { key, operation: `${status}-credits`, statusCode: 200, response })); return response;
     });
     logger.info('payment.credit_reservation', 'Credit reservation status updated', {
       operation: status === 'committed' ? 'commit' : 'release', outcome: 'completed', duration_ms: performance.now() - started,

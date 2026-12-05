@@ -6,6 +6,7 @@ import { QueryFailedError } from 'typeorm';
 import { Envelope, EvaluationRequest, unwrap } from './contracts';
 import { EvaluationService } from './evaluation.service';
 import { logger, newId, safeId, withLogContext } from './logging';
+import { toEvaluationQueuedResponse } from './response.dto';
 
 type EvaluationJob = EvaluationRequest & { evaluationId: string };
 
@@ -15,7 +16,7 @@ export class RabbitController {
 
   @EventPattern('evaluation.requested')
   async requested(@Payload() message: EvaluationRequest | Envelope<EvaluationRequest>, @Ctx() context: RmqContext) {
-    await this.consume('evaluation.requested', message, context, true, (payload) => this.evaluations.request(payload));
+    await this.consume('evaluation.requested', message, context, true, async (payload) => toEvaluationQueuedResponse(await this.evaluations.request(payload)));
   }
 
   @EventPattern('evaluation.job')

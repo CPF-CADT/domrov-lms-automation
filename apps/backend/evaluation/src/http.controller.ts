@@ -1,6 +1,7 @@
 import { CanActivate, Controller, ExecutionContext, ForbiddenException, Get, NotFoundException, Param, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { EvaluationService } from './evaluation.service';
 import { UserAiJwtGuard } from './user-ai.guard';
+import { toEvaluationQuotaResponse, toEvaluationResponse } from './response.dto';
 
 export class AdminEvaluationGuard implements CanActivate {
   canActivate(context: ExecutionContext) {
@@ -21,7 +22,7 @@ export class HttpController {
   @UseGuards(UserAiJwtGuard)
   quota(@Req() request: { user?: { sub?: string } }) {
     if (!request.user?.sub) throw new UnauthorizedException('Authenticated user is missing');
-    return this.evaluations.freeQuota(String(request.user.sub));
+    return this.evaluations.freeQuota(String(request.user.sub)).then(toEvaluationQuotaResponse);
   }
   @Get('evaluations/:evaluationId')
   @UseGuards(UserAiJwtGuard)
@@ -29,11 +30,11 @@ export class HttpController {
     if (!request.user?.sub) throw new UnauthorizedException('Authenticated user is missing');
     const record = await this.evaluations.find(id);
     if (!record || record.userId !== String(request.user.sub)) throw new NotFoundException('Evaluation not found');
-    return record;
+    return toEvaluationResponse(record);
   }
   @Get('admin/status')
   @UseGuards(UserAiJwtGuard, AdminEvaluationGuard)
-  status() { return this.evaluations.list(); }
+  async status() { return (await this.evaluations.list()).map(toEvaluationResponse); }
 
   @Get('admin/evaluations')
   @UseGuards(UserAiJwtGuard, AdminEvaluationGuard)
