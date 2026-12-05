@@ -4,8 +4,9 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomInt, timingSafeEqual } from 'crypto';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ChangePasswordRequest, CompletePasswordResetRequest, LoginRequest, PasswordResetRequest, RegisterRequest, UpdateProfileRequest, VerifyEmailRequest } from './auth.dto';
+import { UserProfileResponseDto } from './user-profile.dto';
 import { OtpPurpose, UserEmailOtp } from '../entities/user-email-otp.entity';
 import { SystemRole, User, UserStatus } from '../entities/user.entity';
 import { UserRefreshToken } from '../entities/user-refresh-token.entity';
@@ -205,22 +206,18 @@ export class AuthService {
   async currentUser(userId: number) {
     const user = await this.users.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
-    return {
-      id: user.id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      gender: user.gender,
-      dob: user.dob,
-      phoneNumber: user.phoneNumber,
-      profilePictureUrl: user.profilePictureUrl,
-      isVerified: user.isVerified,
-      isTwoFactorEnable: user.isTwoFactorEnable,
-      status: user.status,
-      role: user.role,
-      created_at: user.created_at,
-      updated_at: user.updated_at,
-    };
+    return UserProfileResponseDto.fromUser(user);
+  }
+
+  async userProfile(userId: number) {
+    const user = await this.users.findOne({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    return UserProfileResponseDto.fromUser(user);
+  }
+
+  async userProfiles(userIds: number[]) {
+    const users = await this.users.find({ where: { id: In(userIds) }, order: { id: 'ASC' } });
+    return users.map((user) => UserProfileResponseDto.fromUser(user));
   }
 
   async updateProfile(userId: number, input: UpdateProfileRequest) {

@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { randomBytes } from 'node:crypto';
 import { AuthService } from './auth.service';
 import { ChangePasswordRequest, CompletePasswordResetRequest, LoginRequest, PasswordResetRequest, RefreshRequest, RegisterRequest, UpdateProfileRequest, VerifyEmailRequest } from './auth.dto';
+import { BatchUserProfilesRequestDto } from './user-profile.request.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 @Controller('auth')
@@ -114,6 +115,18 @@ export class UsersController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   async currentUser(@Req() request: Request & { user: { sub: number } }) { return { success: true, data: await this.auth.currentUser(request.user.sub) }; }
+
+  @Get(':userId/profile')
+  @UseGuards(JwtAuthGuard)
+  async userProfile(@Param('userId', ParseIntPipe) userId: number) {
+    return { success: true, data: await this.auth.userProfile(userId) };
+  }
+
+  @Post('profiles/batch')
+  @UseGuards(JwtAuthGuard)
+  async userProfiles(@Body() input: BatchUserProfilesRequestDto) {
+    return { success: true, data: await this.auth.userProfiles(input.userIds) };
+  }
 
   @Get('details')
   @UseGuards(JwtAuthGuard)

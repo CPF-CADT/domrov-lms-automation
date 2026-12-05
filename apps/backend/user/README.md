@@ -14,6 +14,8 @@ session management.
 - `POST /auth/request-password-reset`
 - `POST /auth/reset-password`
 - `GET /users/me`
+- `GET /users/:userId/profile` (authenticated internal profile lookup)
+- `POST /users/profiles/batch` (authenticated internal batch profile lookup)
 - `GET /health/live`
 - `GET /health/ready`
 - `GET /metrics`
