@@ -351,7 +351,10 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
         });
 
         const currentEvaluation = submissionDetail?.evaluation;
-        const hasEvaluation = Boolean(currentEvaluation || (submissionDetail?.evaluation?.score !== undefined && submissionDetail?.evaluation?.score !== null) || (selectedItem?.score !== undefined && selectedItem?.score !== null));
+        const hasSavedGrade = currentEvaluation?.score !== undefined && currentEvaluation?.score !== null
+            || selectedItem?.score !== undefined && selectedItem?.score !== null
+            || String(submissionDetail?.status ?? '').toUpperCase() === 'GRADED';
+        const hasEvaluation = Boolean(currentEvaluation || hasSavedGrade);
         const isApproved = submissionDetail?.evaluation?.isApproved;
         const selectedRosterItem = rosterData.find(item => {
             const id = "userId" in item ? item.userId : item.id;
@@ -555,7 +558,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
                                             className="w-full px-4 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
                                         >
                                             <CheckCircle2 className="w-4 h-4" />
-                                            {isApproving ? 'Posting...' : 'Approve & Post to Student'}
+                                            {isApproving ? 'Publishing...' : 'Publish Score to Student'}
                                         </button>
                                     )}
                                     {isApproved && (
