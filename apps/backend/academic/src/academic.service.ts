@@ -11,14 +11,14 @@ import { createHash } from 'node:crypto';
 import AdmZip from 'adm-zip';
 import { extname } from 'node:path';
 import { logger } from './logging';
-import { Pool } from 'pg';
+import { ClassResponseDto, StudentResponseDto, AssignmentTrackingResponseDto, UserProfileResponseDto } from './response-dto';
+import { RequestContext, UserProfile, UserServiceClient } from './user-service.client';
 
 const EVALUATION_SOURCE_EXTENSIONS = new Set(['.py', '.js', '.jsx', '.ts', '.tsx', '.java', '.c', '.h', '.cpp', '.hpp', '.go', '.rb', '.php', '.cs', '.html', '.css', '.sql', '.txt']);
 const MAX_EVALUATION_SOURCE_BYTES = 80_000;
 
 @Injectable()
 export class AcademicService {
-  private readonly authPool = process.env.AUTH_DATABASE_URL ? new Pool({ connectionString: process.env.AUTH_DATABASE_URL }) : null;
   constructor(
     @InjectRepository(AcademicClass) private readonly classes: Repository<AcademicClass>,
     @InjectRepository(Enrollment) private readonly enrollments: Repository<Enrollment>,
@@ -31,23 +31,26 @@ export class AcademicService {
     @InjectRepository(AssignmentResource) private readonly assignmentResources: Repository<AssignmentResource>,
     @Inject('EvaluationClient') private readonly evaluationClient: EvaluationClient,
     @Optional() private readonly storage?: AcademicStorageService,
+    @Optional() private readonly userService?: UserServiceClient,
   ) {}
 
-  async createClass(input: CreateClassDto, ownerId: string) {
+  async createClass(input: CreateClassDto, ownerId: string, context: RequestContext = {}) {
     let joinCode = ''; let exists = true;
     while (exists) { joinCode = randomBytes(3).toString('hex').toUpperCase(); exists = !!(await this.classes.findOneBy({ joinCode })); }
     const entity = await this.classes.save(this.classes.create({ ...input, ownerId, joinCode, status: 'active' }));
     await this.enrollments.save(this.enrollments.create({ classId: entity.id, userId: ownerId, role: 'teacher', status: 'active' }));
     const created = await this.classes.findOneByOrFail({ id: entity.id });
     logger.info('academic.class.created', 'Class created');
-    return this.classView(created, 'Teacher');
+    return this.classView(created, 'Teacher', await this.userService?.getProfile(ownerId, context));
   }
 
-  async listClasses(userId: string) {
+  async listClasses(userId: string, context: RequestContext = {}) {
     const enrollments = await this.enrollments.findBy({ userId, status: 'active' });
     const own = await this.classes.findBy({ ownerId: userId });
     const ids = new Set([...enrollments.map(x => x.classId), ...own.map(x => x.id)]);
-    return Promise.all((await this.classes.find()).filter(x => ids.has(x.id)).map(x => this.classView(x, enrollments.find(e => e.classId === x.id)?.role ?? (x.ownerId === userId ? 'teacher' : undefined))));
+    const rows = (await this.classes.find()).filter(x => ids.has(x.id));
+    const profiles = await this.userService?.getProfiles(rows.map((row) => row.ownerId), context) ?? new Map<string, UserProfile>();
+    return Promise.all(rows.map(x => this.classView(x, enrollments.find(e => e.classId === x.id)?.role ?? (x.ownerId === userId ? 'teacher' : undefined), profiles.get(String(x.ownerId)))));
   }
 
   async enroll(classId: string, userId: string) {
@@ -127,17 +130,11 @@ export class AcademicService {
     logger.info('academic.enrollment.created', 'Class enrollment created');
     return enrollment;
   }
-  async listStudents(classId: string, actorId: string) {
+  async listStudents(classId: string, actorId: string, context: RequestContext = {}) {
     await this.requireMember(classId, actorId);
     const enrollments = await this.enrollments.findBy({ classId, status: 'active', role: 'student' });
-    if (!this.authPool || enrollments.length === 0) return enrollments;
-    const ids = enrollments.map((enrollment) => enrollment.userId);
-    const profiles = await this.authPool.query(
-      'SELECT id::text AS id, "firstName" AS "firstName", "lastName" AS "lastName", email, "profilePictureUrl" AS "profilePictureUrl" FROM users WHERE id::text = ANY($1)',
-      [ids],
-    );
-    const byId = new Map(profiles.rows.map((profile: Record<string, unknown>) => [String(profile.id), profile]));
-    return enrollments.map((enrollment) => ({ ...enrollment, ...(byId.get(String(enrollment.userId)) ?? {}) }));
+    const profiles = await this.userService?.getProfiles(enrollments.map((enrollment) => enrollment.userId), context) ?? new Map<string, UserProfile>();
+    return enrollments.map((enrollment) => this.studentView(enrollment, profiles.get(String(enrollment.userId))));
   }
   async listTeams(classId: string, actorId: string) { await this.requireMember(classId, actorId); return this.teams.findBy({ classId }); }
   async getTeam(id: string, actorId: string) { const team = await this.teams.findOneBy({ id }); if (!team) throw new NotFoundException('Team not found'); await this.requireMember(team.classId, actorId); const members = await this.members.findBy({ teamId: id }); return { ...team, members }; }
@@ -181,21 +178,18 @@ export class AcademicService {
   }
 
   async listAssignments(classId: string, actorId: string, session?: number) { await this.requireMember(classId, actorId); const rows = await this.assignments.find({ where: session === undefined ? { classId } : { classId, session }, order: { dueAt: 'ASC' } }); return rows.map(x => this.assignmentView(x)); }
-  async assignmentTracking(id: string, actorId: string) {
+  async assignmentTracking(id: string, actorId: string, context: RequestContext = {}) {
     const assignment = await this.assignments.findOneBy({ id });
     if (!assignment) throw new NotFoundException('Assignment not found');
     await this.requireInstructor(assignment.classId, actorId);
     const submissions = await this.submissions.findBy({ assignmentId: id });
-    const profiles = this.authPool && submissions.length
-      ? (await this.authPool.query('SELECT id::text AS id, "firstName" AS "firstName", "lastName" AS "lastName" FROM users WHERE id::text = ANY($1)', [submissions.map((s) => s.userId)])).rows
-      : [];
-    const byId = new Map(profiles.map((profile: Record<string, unknown>) => [String(profile.id), profile]));
+    const byId = await this.userService?.getProfiles(submissions.map((s) => s.userId), context) ?? new Map<string, UserProfile>();
     return submissions.map((s) => {
       const profile = byId.get(String(s.userId));
-      return { submissionId: s.id, userId: Number(s.userId), studentId: Number(s.userId), name: profile ? `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim() : `Student ${s.userId}`, status: s.status, score: s.score, feedback: s.feedback };
+      return this.trackingView(s, profile);
     });
   }
-  async assignmentStats(id: string, actorId: string) { const rows = await this.assignmentTracking(id, actorId); const scored = rows.filter(row => row.score !== null && row.score !== undefined); return { total: rows.length, submitted: rows.filter(row => row.status === 'SUBMITTED' || row.status === 'GRADED').length, graded: rows.filter(row => row.status === 'GRADED').length, averageScore: scored.length ? scored.reduce((sum, row) => sum + Number(row.score), 0) / scored.length : 0 }; }
+  async assignmentStats(id: string, actorId: string, context: RequestContext = {}) { const rows = await this.assignmentTracking(id, actorId, context); const scored = rows.filter(row => row.score !== null && row.score !== undefined); return { total: rows.length, submitted: rows.filter(row => row.status === 'SUBMITTED' || row.status === 'GRADED').length, graded: rows.filter(row => row.status === 'GRADED').length, averageScore: scored.length ? scored.reduce((sum, row) => sum + Number(row.score), 0) / scored.length : 0 }; }
   async getAssignment(id: string, actorId: string) {
     const assignment = await this.assignments.findOneBy({ id });
     if (!assignment) throw new NotFoundException('Assignment not found');
@@ -534,11 +528,15 @@ export class AcademicService {
     throw new ForbiddenException('Resource access denied');
   }
   private assignmentView(x: Assignment) { return { ...x, dueDate: x.dueAt, startDate: x.startAt, aiEvaluationEnable: x.aiEvaluationEnabled }; }
-  private async classView(entity: AcademicClass, role?: string) {
+  private async classView(entity: AcademicClass, role?: string, profile?: UserProfile) : Promise<ClassResponseDto> {
     const memberCount = await this.enrollments.countBy({ classId: entity.id, status: 'active' });
-    const ownerRows = this.authPool ? (await this.authPool.query('SELECT id::text AS id, "firstName" AS "firstName", "lastName" AS "lastName", email FROM users WHERE id::text = $1', [entity.ownerId])).rows : [];
-    return { id: entity.id, name: entity.name, description: entity.description, coverImageUrl: entity.coverImageUrl, ownerId: entity.ownerId, owner: ownerRows[0], joinCode: entity.joinCode, memberCount, role: role === 'teacher' ? 'Teacher' : role === 'student' ? 'Student' : role };
+    const owner = profile ? this.profileView(profile) : undefined;
+    return { id: entity.id, name: entity.name, description: entity.description, coverImageUrl: entity.coverImageUrl, ownerId: entity.ownerId, owner, joinCode: entity.joinCode, memberCount, role: role === 'teacher' ? 'Teacher' : role === 'student' ? 'Student' : role };
   }
+
+  private profileView(profile: UserProfile): UserProfileResponseDto { return { id: profile.userId, userId: profile.userId, firstName: profile.firstName, lastName: profile.lastName, email: profile.email, profilePictureUrl: profile.profilePictureUrl }; }
+  private studentView(enrollment: Enrollment, profile?: UserProfile): StudentResponseDto { return { id: enrollment.id, classId: enrollment.classId, userId: enrollment.userId, status: enrollment.status, role: enrollment.role, createdAt: enrollment.createdAt, ...(profile ? this.profileView(profile) : {}) }; }
+  private trackingView(submission: Submission, profile?: UserProfile): AssignmentTrackingResponseDto { const firstName = profile?.firstName; const lastName = profile?.lastName; return { submissionId: submission.id, userId: String(submission.userId), studentId: String(submission.userId), name: `${firstName ?? ''} ${lastName ?? ''}`.trim() || `Student ${submission.userId}`, firstName, lastName, email: profile?.email, profilePictureUrl: profile?.profilePictureUrl, status: submission.status, score: submission.score, feedback: submission.feedback }; }
 }
 
 export { AsyncEvaluationClient };

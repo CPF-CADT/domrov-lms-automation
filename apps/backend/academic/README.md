@@ -21,3 +21,8 @@ optional asynchronous evaluation event is published. Configure the RabbitMQ
 connection and event exchange instead of a direct AI service URL.
 when the AI service endpoint is available; otherwise an AI-enabled submission
 remains `pending` with a generated evaluation ID.
+
+The service uses `USER_SERVICE_URL` (default `http://user-service:3001`) for
+profile lookups and `USER_SERVICE_TIMEOUT_MS` (default `3000`) for its request
+timeout. It does not use `AUTH_DATABASE_URL` or connect to the User Service
+database.

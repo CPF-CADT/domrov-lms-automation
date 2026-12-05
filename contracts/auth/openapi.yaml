@@ -236,9 +236,19 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+            schema: { $ref: '#/components/schemas/BatchUserProfilesRequest' }
       responses:
-        '200': { description: Password changed }
+        '200':
+          description: Profiles found; unknown IDs are omitted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profiles]
+                properties:
+                  profiles:
+                    type: array
+                    items: { $ref: '#/components/schemas/UserProfile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /health/live:
     get:
