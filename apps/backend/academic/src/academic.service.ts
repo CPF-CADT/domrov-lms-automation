@@ -50,7 +50,11 @@ export class AcademicService {
     const ids = new Set([...enrollments.map(x => x.classId), ...own.map(x => x.id)]);
     const rows = (await this.classes.find()).filter(x => ids.has(x.id));
     const profiles = await this.userService?.getProfiles(rows.map((row) => row.ownerId), context) ?? new Map<string, UserProfile>();
-    return Promise.all(rows.map(x => this.classView(x, enrollments.find(e => e.classId === x.id)?.role ?? (x.ownerId === userId ? 'teacher' : undefined), profiles.get(String(x.ownerId)))));
+    return Promise.all(rows.map(x => {
+      const enrollment = enrollments.find((item) => String(item.classId) === String(x.id));
+      const role = enrollment?.role ?? (String(x.ownerId) === String(userId) ? 'teacher' : undefined);
+      return this.classView(x, role, profiles.get(String(x.ownerId)));
+    }));
   }
 
   async enroll(classId: string, userId: string) {
@@ -531,7 +535,15 @@ export class AcademicService {
   private async classView(entity: AcademicClass, role?: string, profile?: UserProfile) : Promise<ClassResponseDto> {
     const memberCount = await this.enrollments.countBy({ classId: entity.id, status: 'active' });
     const owner = profile ? this.profileView(profile) : undefined;
-    return { id: entity.id, name: entity.name, description: entity.description, coverImageUrl: entity.coverImageUrl, ownerId: entity.ownerId, owner, joinCode: entity.joinCode, memberCount, role: role === 'teacher' ? 'Teacher' : role === 'student' ? 'Student' : role };
+    const normalizedRole = String(role ?? '').toLowerCase();
+    const displayRole = normalizedRole === 'teacher'
+      ? 'Teacher'
+      : normalizedRole === 'student'
+        ? 'Student'
+        : normalizedRole === 'teacherassistant'
+          ? 'TeacherAssistant'
+          : role;
+    return { id: entity.id, name: entity.name, description: entity.description, coverImageUrl: entity.coverImageUrl, ownerId: entity.ownerId, owner, joinCode: entity.joinCode, memberCount, role: displayRole };
   }
 
   private publicUserId(userId: string): number { return Number(userId); }

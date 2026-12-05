@@ -32,7 +32,7 @@ export default function ClassDashboard() {
     }
 
     if (!classesLoading) {
-      setRole(classes.find((currentClass) => currentClass.id === classId)?.role);
+      setRole(classes.find((currentClass) => String(currentClass.id) === String(classId))?.role);
     }
   }, [classId, classes, classesLoading, navigate]);
 
@@ -71,7 +71,8 @@ export default function ClassDashboard() {
   }
 
   // Route to appropriate dashboard based on class role
-  if (role === UserRole.Teacher || role === UserRole.TeacherAssistant) {
+  const normalizedRole = String(role).toLowerCase();
+  if (normalizedRole === UserRole.Teacher.toLowerCase() || normalizedRole === UserRole.TeacherAssistant.toLowerCase()) {
 
     return <TeacherDashboard />;
   } else {
