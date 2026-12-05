@@ -207,15 +207,15 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
 
   return (
     <div className="w-full max-w-none">
-      <div className="flex items-start justify-between mb-8">
+      <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">Assignment</h1>
+          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Assignment</h1>
           <p className="mt-2 text-slate-600">Create, monitor, and grade your student assignments in one place.</p>
         </div>
         <button
           onClick={handleOpenSessionDialog}
           disabled={creatingDraft}
-          className="flex items-center gap-2 px-4 py-2 font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 px-4 py-2 font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 sm:w-auto"
         >
           {creatingDraft ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
           Create New Assignment
@@ -223,7 +223,7 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex gap-8 mb-6 border-b border-slate-200">
+      <div className="flex gap-5 mb-6 overflow-x-auto border-b border-slate-200 sm:gap-8">
         {[
           { id: "all", label: "All Assignments" },
           { id: "published", label: "Published" },
@@ -270,7 +270,7 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
       {/* Table */}
       {!loading && !error && (
         <div className="mb-8 overflow-hidden bg-white border rounded-lg border-slate-200">
-          <div className="overflow-x-auto">
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50">
@@ -360,6 +360,32 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
                 )}
               </tbody>
             </table>
+          </div>
+
+          <div className="divide-y divide-slate-200 md:hidden">
+            {paginatedAssignments.length === 0 ? (
+              <p className="px-5 py-12 text-center text-sm text-slate-500">No {activeFilter === "all" ? "" : activeFilter} assignments yet.</p>
+            ) : paginatedAssignments.map((assignment) => (
+              <article key={assignment.id} className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="truncate font-semibold text-slate-900">{assignment.title}</h3>
+                    <p className="mt-1 text-xs text-slate-500">Session {assignment.session} · {assignment.submissionType} · {assignment.allowedSubmissionMethod}</p>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusColor(assignment.isPublic)}`}>{getStatusLabel(assignment.isPublic)}</span>
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                  <div><dt className="text-xs uppercase text-slate-400">Due</dt><dd className="mt-0.5 text-slate-700">{formatDueDate(assignment.dueDate)} · {formatDueTime(assignment.dueDate)}</dd></div>
+                  <div><dt className="text-xs uppercase text-slate-400">Actions</dt><dd className="mt-1 flex flex-wrap gap-2">
+                    <button onClick={() => navigate(routes.assignmentGrade(classId, assignment.id))} className="rounded-md border border-green-200 px-2 py-1 text-xs font-medium text-green-600">Grade</button>
+                    {!assignment.isPublic && <button onClick={() => handlePublish(assignment.id)} disabled={publishingId === assignment.id} className="rounded-md border border-blue-200 px-2 py-1 text-xs font-medium text-blue-600">Publish</button>}
+                    <button onClick={() => navigate(routes.assignmentEdit(classId, assignment.id))} className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600">Edit</button>
+                    <button onClick={() => navigate(routes.assignment(classId, assignment.id))} className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600">View</button>
+                    <button onClick={() => handleDelete(assignment.id)} disabled={deletingId === assignment.id} className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-600">Delete</button>
+                  </dd></div>
+                </dl>
+              </article>
+            ))}
           </div>
 
           {/* Pagination */}

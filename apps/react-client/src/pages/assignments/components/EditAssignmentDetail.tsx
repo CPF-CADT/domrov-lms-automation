@@ -50,13 +50,25 @@ function toDateTimeLocal(date: Date): string {
   return localDate.toISOString().slice(0, 16);
 }
 
+function createDefaultSchedule() {
+  const start = new Date();
+  const due = new Date(start);
+  due.setDate(due.getDate() + 7);
+  return {
+    startDate: toDateTimeLocal(start),
+    dueDate: toDateTimeLocal(due),
+  };
+}
+
+const DEFAULT_SCHEDULE = createDefaultSchedule();
+
 const DEFAULT_FORM: FormData = {
   title: "",
   session: "1",
   submissionType: "individual",
   instructions: "",
-  startDate: toDateTimeLocal(new Date()),
-  dueDate: "",
+  startDate: DEFAULT_SCHEDULE.startDate,
+  dueDate: DEFAULT_SCHEDULE.dueDate,
   maxScore: 100,
   allowedSubmissionMethod: SubmissionMethod.GITHUB,
   allowLateSubmissions: false,
@@ -72,8 +84,10 @@ function mapDtoToFormWithMethods(dto: any): FormData {
     session: String(dto.session ?? "1"),
     submissionType: dto.submissionType?.toLowerCase() === "team" ? "team" : "individual",
     instructions: dto.instruction ?? "",
-    startDate: dto.startDate ? new Date(dto.startDate).toISOString().slice(0, 16) : toDateTimeLocal(new Date()),
-    dueDate: dto.dueDate ? new Date(dto.dueDate).toISOString().slice(0, 16) : "",
+    // Existing assignment dates are authoritative. Defaults are only used
+    // when creating a new assignment (or when an older record has no dates).
+    startDate: dto.startDate ? new Date(dto.startDate).toISOString().slice(0, 16) : DEFAULT_SCHEDULE.startDate,
+    dueDate: dto.dueDate ? new Date(dto.dueDate).toISOString().slice(0, 16) : DEFAULT_SCHEDULE.dueDate,
     maxScore: Math.min(100, dto.maxScore ?? 100),
     allowedSubmissionMethod:
       dto.allowedSubmissionMethod === SubmissionMethod.ZIP ? SubmissionMethod.ZIP
@@ -151,8 +165,18 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
   const [fileToDelete, setFileToDelete] = useState<{ index: number; file: UploadedFile } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [linkInput, setLinkInput] = useState('');
+  const [schedulePreset, setSchedulePreset] = useState<"next-week" | "two-weeks" | "custom">(isNewDraft ? "next-week" : "custom");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const assignmentGridRef = useRef<HTMLFormElement>(null);
+
+  const applySchedulePreset = (preset: "next-week" | "two-weeks" | "custom") => {
+    setSchedulePreset(preset);
+    if (preset === "custom") return;
+    const start = formData.startDate ? new Date(formData.startDate) : new Date();
+    const due = new Date(start);
+    due.setDate(due.getDate() + (preset === "next-week" ? 7 : 14));
+    setFormData((current) => ({ ...current, dueDate: toDateTimeLocal(due) }));
+  };
 
   // Use independent column stacking on desktop so cards do not inherit the
   // height of the card beside them. Mobile falls back to a normal single
@@ -657,7 +681,10 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
                   type="datetime-local"
                   className="w-full px-3 py-2.5 text-sm bg-white text-slate-900 border border-slate-200 rounded-lg cursor-pointer hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                   value={formData.startDate}
-                  onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                  onChange={(e) => {
+                    setSchedulePreset("custom");
+                    setFormData({ ...formData, startDate: e.target.value });
+                  }}
                 />
               </div>
               <div>
@@ -668,9 +695,28 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
                   type="datetime-local"
                   className="w-full px-3 py-2.5 text-sm bg-white text-slate-900 border border-slate-200 rounded-lg cursor-pointer hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                   value={formData.dueDate}
-                  onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                  onChange={(e) => {
+                    setSchedulePreset("custom");
+                    setFormData({ ...formData, dueDate: e.target.value });
+                  }}
                 />
               </div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2.5">
+              <div>
+                <p className="text-xs font-semibold text-slate-700">Due date preset</p>
+                <p className="text-xs text-slate-500">Choose a quick schedule or set dates manually.</p>
+              </div>
+              <select
+                value={schedulePreset}
+                onChange={(e) => applySchedulePreset(e.target.value as "next-week" | "two-weeks" | "custom")}
+                className="rounded-md border border-blue-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                aria-label="Due date preset"
+              >
+                <option value="next-week">Next week (7 days)</option>
+                <option value="two-weeks">Two weeks (14 days)</option>
+                <option value="custom">Custom dates</option>
+              </select>
             </div>
           </div>
 

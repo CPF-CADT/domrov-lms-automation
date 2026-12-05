@@ -7,6 +7,8 @@ import { deletePendingPayment, getPaymentHistory, getPaymentStatus, startPayment
 import { STORAGE_KEYS, storage } from "@/lib/Storage";
 import { API_BASE_URL } from "@/lib/apiBaseUrl";
 import Khqr from "./Khqr";
+import khqrLogo from "../../../../assets/KHQR.png";
+import abaLogo from "../../../../assets/ABA.png";
 
 const CUSTOM_PRICE_RATE = 0.00157302;
 const PAYMENT_TIMEOUT = 300000;
@@ -624,7 +626,7 @@ export default function CreditPurchaseClient() {
                                             }`}
                                     >
                                         <div className="flex items-center gap-2 flex-shrink-0">
-                                            <img src="/assets/KHQR.png" alt="KHQR" className="h-8 w-8 rounded object-contain" />
+                                            <img src={khqrLogo} alt="KHQR" className="h-8 w-8 rounded object-contain" />
                                             <span className="text-xs font-bold text-blue-600">KHQR</span>
                                         </div>
                                     </button>
@@ -635,7 +637,7 @@ export default function CreditPurchaseClient() {
                                         className={`flex items-center justify-start flex-1 gap-3 p-4 border-2 rounded-lg transition ${paymentMethod === "ABA" ? "border-blue-600 bg-blue-50" : "border-slate-200 bg-white hover:border-slate-300"}`}
                                     >
                                         <div className="flex items-center gap-2 flex-shrink-0">
-                                            <img src="/assets/ABA.png" alt="ABA" className="h-8 w-8 rounded object-contain" />
+                                            <img src={abaLogo} alt="ABA" className="h-8 w-8 rounded object-contain" />
                                             <span className="text-xs font-bold text-slate-500">ABA</span>
                                         </div>
                                     </button>

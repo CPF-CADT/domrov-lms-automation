@@ -248,11 +248,11 @@ const apiClient = {
       limit?: number,
       status?: string,
       role?: string,
-      verified?: string,
+      _verified?: string,
       search?: string,
-      joinDateFrom?: string,
-      joinDateTo?: string,
-      sortBy?: string,
+      _joinDateFrom?: string,
+      _joinDateTo?: string,
+      _sortBy?: string,
     ) =>
       request<{
         data: Array<{
@@ -280,13 +280,12 @@ const apiClient = {
         params: {
           page,
           limit,
-          status: status || "all",
-          role: role || "all",
-          verified: verified || "all",
-          search,
-          joinDateFrom,
-          joinDateTo,
-          sortBy,
+          // The user-service DTO accepts only enum values and a non-empty
+          // search string. Do not send UI sentinel values such as `all`, or
+          // unsupported legacy filters (`verified`, `sortBy`, date ranges).
+          ...(status && status !== "all" ? { status: status.toUpperCase() } : {}),
+          ...(role && role !== "all" ? { role: role === "superadmin" ? "SuperAdmin" : role === "admin" ? "Admin" : "User" } : {}),
+          ...(search?.trim() ? { search: search.trim() } : {}),
         },
       }),
 

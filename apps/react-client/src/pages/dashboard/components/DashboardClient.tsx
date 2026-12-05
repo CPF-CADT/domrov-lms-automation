@@ -171,7 +171,13 @@ export default function DashboardClient() {
             onEdit={(id) => {
               const current = classList.find((item) => String(item.id) === String(id));
               if (!current) return;
-              navigate(`/classes/${id}/edit`);
+              // Editing a class is an inline dashboard action. Keep the
+              // teacher in context and open the edit modal instead of routing
+              // to the create-class flow.
+              setEditingClass(current);
+              setEditName(current.name);
+              setEditDescription(current.description || "");
+              setEditImage(current.coverImageUrl);
             }}
             onViewMembers={(id) => {
               console.log("View members for class:", id);
