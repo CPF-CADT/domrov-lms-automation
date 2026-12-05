@@ -22,6 +22,11 @@ BACKENDS = {
 
 DOCKER_STUB = """#!/usr/bin/env bash
 set -euo pipefail
+if [[ $1 == image ]]; then
+  [[ $2 == prune && $3 == --all && $4 == --force ]]
+  printf '%s\\n' "${*:1}" >> compose.calls
+  exit 0
+fi
 [[ $1 == compose && $2 == --project-directory && $3 == . ]]
 shift 2
 compose_file=$5
@@ -30,6 +35,7 @@ grep -qx 'DEMO_SECRET=local-test-value' "$3"
 printf '%s\\n' "${*:6}" >> compose.calls
 case "$6" in
   config|pull|run) ;;
+  image) [[ $2 == prune && $3 == --all && $4 == --force ]] ;;
   up) [[ ${FAIL_ROLLOUT:-0} == 0 ]] ;;
   exec)
     [[ ${FAIL_FRONTEND:-0} == 0 ]] || exit 1
@@ -115,6 +121,7 @@ else:
             commands = calls.read_text().splitlines()
             assert f"pull {target}" in commands
             assert f"up -d --no-deps --no-build --pull never --wait --wait-timeout 180 {target}" in commands
+            assert any(line.startswith("image prune --all --force --filter until=168h") for line in commands)
             if target in {"user", "academic-service"}:
                 assert f"run --rm --no-deps --pull never {target} npm run migration:run" in commands
             deploy(target, run_number=1)

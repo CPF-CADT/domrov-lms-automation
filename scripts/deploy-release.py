@@ -77,6 +77,17 @@ def deploy_image(target, sha, status):
             candidate.unlink(missing_ok=True)
 
 
+def prune_unused_images():
+    """Bound old backend image storage without touching containers or volumes."""
+    try:
+        subprocess.run(
+            ["docker", "image", "prune", "--all", "--force", "--filter", "until=168h"],
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"Warning: Docker image cleanup failed: {error}", file=sys.stderr)
+
+
 def deploy_frontend(target, sha, status):
     root = Path("frontend")
     releases = root / ".releases"
@@ -199,6 +210,8 @@ def main():
         deploy = deploy_image if args.target in IMAGE_TAGS else deploy_frontend
         deploy(args.target, args.sha, status)
         atomic_write(status, f"{args.run_number} {args.sha}\n")
+        if args.target in IMAGE_TAGS:
+            prune_unused_images()
         print(f"Deployed {args.target} at {args.sha}.")
 
 
