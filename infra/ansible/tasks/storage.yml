@@ -60,6 +60,9 @@
     mode: "0644"
     directory_mode: "0755"
   loop:
-    - {name: client, build: "{{ client_build }}", exists: "{{ frontends.results[0].stat.exists }}"}
-    - {name: admin, build: "{{ admin_build }}", exists: "{{ frontends.results[1].stat.exists }}"}
-  when: not item.exists | bool
+    - {name: client, build: "{{ client_build | default('') }}", exists: "{{ frontends.results[0].stat.exists }}"}
+    - {name: admin, build: "{{ admin_build | default('') }}", exists: "{{ frontends.results[1].stat.exists }}"}
+  when:
+    - client_build is defined
+    - admin_build is defined
+    - not item.exists | bool
