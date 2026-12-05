@@ -81,7 +81,7 @@ def prune_unused_images():
     """Bound old backend image storage without touching containers or volumes."""
     try:
         subprocess.run(
-            ["docker", "image", "prune", "--all", "--force", "--filter", "until=168h"],
+            ["docker", "image", "prune", "--all", "--force", "--filter", "until=1h"],
             check=True,
         )
     except (OSError, subprocess.CalledProcessError) as error:

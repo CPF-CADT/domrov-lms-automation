@@ -121,7 +121,7 @@ else:
             commands = calls.read_text().splitlines()
             assert f"pull {target}" in commands
             assert f"up -d --no-deps --no-build --pull never --wait --wait-timeout 180 {target}" in commands
-            assert any(line.startswith("image prune --all --force --filter until=168h") for line in commands)
+            assert any(line.startswith("image prune --all --force --filter until=1h") for line in commands)
             if target in {"user", "academic-service"}:
                 assert f"run --rm --no-deps --pull never {target} npm run migration:run" in commands
             deploy(target, run_number=1)
