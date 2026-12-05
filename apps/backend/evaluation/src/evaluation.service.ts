@@ -43,7 +43,8 @@ export class EvaluationService {
       logger.debug('evaluation.request_skipped', 'Evaluation request already exists');
       return existing;
     }
-    const record = this.repository.create({ ...request, billingUserId: request.billingUserId ?? request.userId, evaluationId, status: 'queued', attempts: 0 });
+    const language = request.language?.trim() || 'text';
+    const record = this.repository.create({ ...request, billingUserId: request.billingUserId ?? request.userId, language, evaluationId, status: 'queued', attempts: 0 });
     await this.repository.save(record);
     await this.publish('evaluation.job', { ...request, evaluationId });
     logger.info('evaluation.queued', 'Evaluation job queued', { duration_ms: performance.now() - startedAt });
@@ -95,7 +96,7 @@ export class EvaluationService {
       const output = await this.ollama.evaluate({
         assignmentTitle: request.assignmentTitle,
         instruction: request.instruction,
-        language: request.language ?? claimed.language,
+        language: request.language?.trim() || claimed.language || 'text',
         maxScore: request.maxScore,
         rubric: request.rubric ?? [],
         files: request.files ?? [],

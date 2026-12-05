@@ -227,7 +227,7 @@ export default function StudentAssignmentDetail() {
 
   const allowedTabs: StudentTabId[] = ["general", "assignment"];
   const evaluation = submission?.evaluation;
-  const hasSubmitted = ["SUBMITTED", "LATE", "GRADED"].includes(String(submission?.status ?? "").toUpperCase());
+  const hasSubmitted = ["QUEUED", "PENDING", "SUBMITTED", "LATE", "GRADED"].includes(String(submission?.status ?? "").toUpperCase());
   const submissionMethod = String(assignment?.allowedSubmissionMethod ?? "ANY").toUpperCase();
   const isGraded = Boolean(evaluation?.isApproved || String(submission?.status ?? "").toUpperCase() === "GRADED");
   const isEvaluationPending = hasSubmitted && Boolean(evaluation && !evaluation.isApproved && submission?.status !== "GRADED");

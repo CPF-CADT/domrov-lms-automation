@@ -3,7 +3,7 @@
 import { errorDetails } from '@/utils/error';
 
 import { CheckCircle, ChevronRight, Info } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import submissionService from "@/services/submissionService";
 import Dialog from "@/components/Dialog";
 import UploadSection from "./UploadSection";
@@ -47,6 +47,11 @@ export default function StudentPortal({
   isLoading = false,
   onSubmissionStateChange
 }: StudentPortalProps) {
+  const [localStatus, setLocalStatus] = useState(status);
+  useEffect(() => setLocalStatus(status), [status]);
+
+  const normalizedStatus = localStatus.toUpperCase();
+  const isSubmitted = ["QUEUED", "PENDING", "SUBMITTED", "LATE"].includes(normalizedStatus);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -66,6 +71,7 @@ export default function StudentPortal({
     try {
       const result = await submissionService.unsubmitSubmission(submissionId);
       console.log("Unsubmit successful:", result);
+      setLocalStatus("PENDING");
       setSuccessMessage("Assignment unsubmitted successfully! You can now edit it again.");
 
       // Refresh parent component
@@ -91,6 +97,7 @@ export default function StudentPortal({
     try {
       const result = await submissionService.submitSubmission(assignmentId);
       console.log("Submission successful:", result);
+      setLocalStatus("SUBMITTED");
       setSuccessMessage("Assignment submitted successfully!");
 
       // Refresh parent component
@@ -124,7 +131,7 @@ export default function StudentPortal({
             </div>
             <p className="text-xs text-purple-700">This assignment has been graded and is now locked from further modifications.</p>
           </div>
-        ) : status === "LATE" ? (
+        ) : normalizedStatus === "LATE" ? (
           <div className="bg-gradient-to-r from-orange-50 to-orange-50 border-l-4 border-orange-500 p-4 rounded-lg mb-4">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-2 h-2 bg-orange-600 rounded-full" />
@@ -132,7 +139,7 @@ export default function StudentPortal({
             </div>
             <p className="text-xs text-orange-700">Your submission was received after the due date and may incur a penalty.</p>
           </div>
-        ) : status === "SUBMITTED" ? (
+        ) : isSubmitted ? (
           <div className="bg-gradient-to-r from-blue-50 to-blue-50 border-l-4 border-blue-500 p-4 rounded-lg mb-4">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-2 h-2 bg-blue-600 rounded-full" />
@@ -170,7 +177,7 @@ export default function StudentPortal({
           submissionId={submissionId}
           submissionMethod={submissionMethod}
           onUploadComplete={onUploadComplete}
-          submissionStatus={status}
+          submissionStatus={localStatus}
           evaluationStatus={evaluationStatus}
           isEditDisabled={isEditDisabled}
           isLoading={isLoading}
@@ -210,22 +217,22 @@ export default function StudentPortal({
         )}
 
         {/* Submission Status */}
-        {(status === "SUBMITTED" || status === "LATE") && submittedAt && (
-          <div className={`rounded-xl p-4 mb-6 mt-6 border ${status === "LATE" ? "bg-orange-50 border-orange-200" : "bg-green-50 border-green-200"}`}>
+        {isSubmitted && submittedAt && (
+          <div className={`rounded-xl p-4 mb-6 mt-6 border ${normalizedStatus === "LATE" ? "bg-orange-50 border-orange-200" : "bg-green-50 border-green-200"}`}>
             <div className="flex items-start gap-3">
-              <CheckCircle className={`w-5 h-5 mt-0.5 shrink-0 ${status === "LATE" ? "text-orange-600" : "text-green-600"}`} />
+              <CheckCircle className={`w-5 h-5 mt-0.5 shrink-0 ${normalizedStatus === "LATE" ? "text-orange-600" : "text-green-600"}`} />
               <div>
-                <h4 className={`text-sm font-bold mb-1 ${status === "LATE" ? "text-orange-900" : "text-green-900"}`}>
-                  {status === "LATE" ? "Submission Received (Late)" : "Submission Received"}
+                <h4 className={`text-sm font-bold mb-1 ${normalizedStatus === "LATE" ? "text-orange-900" : "text-green-900"}`}>
+                  {normalizedStatus === "LATE" ? "Submission Received (Late)" : "Submission Received"}
                 </h4>
-                <p className={`text-xs ${status === "LATE" ? "text-orange-700" : "text-green-700"}`}>Time: {submittedAt}</p>
+                <p className={`text-xs ${normalizedStatus === "LATE" ? "text-orange-700" : "text-green-700"}`}>Time: {submittedAt}</p>
               </div>
             </div>
           </div>
         )}
 
         {/* Action Buttons - Unsubmit (shown when already submitted) */}
-        {evaluationStatus !== true && (status === "SUBMITTED" || status === "LATE") && (
+        {evaluationStatus !== true && isSubmitted && (
           <div className="space-y-3 mb-6 mt-6">
             <button
               onClick={handleUnsubmit}
@@ -247,7 +254,7 @@ export default function StudentPortal({
         )}
 
         {/* Action Buttons - Submit (shown when not yet submitted) */}
-        {evaluationStatus !== true && status !== "SUBMITTED" && status !== "LATE" && (
+        {evaluationStatus !== true && !isSubmitted && (
           <div className="space-y-3 mb-6 mt-6">
             <button
               onClick={handleSubmit}

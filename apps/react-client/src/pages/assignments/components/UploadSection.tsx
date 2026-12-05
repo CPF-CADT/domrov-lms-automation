@@ -52,6 +52,7 @@ export default function UploadSection({
   onSubmissionStateChange,
   isEditDisabled = false
 }: UploadSectionProps) {
+  const isSubmitted = ["QUEUED", "PENDING", "SUBMITTED", "LATE"].includes(submissionStatus.toUpperCase());
   const normalizedSubmissionMethod = submissionMethod.toUpperCase();
   const [isDragging, setIsDragging] = useState(false);
   const [uploadMode, setUploadMode] = useState<'file' | 'link'>(
@@ -362,7 +363,7 @@ export default function UploadSection({
       )}
 
       {/* SUBMITTED STATE - Show unsubmit option */}
-      {submissionStatus === "SUBMITTED" && evaluationStatus !== true && uploadedFiles.length > 0 && (
+      {isSubmitted && evaluationStatus !== true && uploadedFiles.length > 0 && (
         <div className="bg-green-50 border-2 border-green-200 rounded-xl p-6 mb-6">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -396,7 +397,7 @@ export default function UploadSection({
       )}
 
       {/* NORMAL UPLOAD STATE - Show upload UI */}
-      {(submissionStatus !== "SUBMITTED" || uploadedFiles.length === 0) && evaluationStatus !== true && (
+      {(!isSubmitted || uploadedFiles.length === 0) && evaluationStatus !== true && (
         <>
           {/* Submission Loading State */}
 
