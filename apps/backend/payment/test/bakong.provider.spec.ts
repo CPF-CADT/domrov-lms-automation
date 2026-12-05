@@ -6,13 +6,18 @@ describe('BakongProvider', () => {
     return new BakongProvider({ get: jest.fn((key: string) => values[key]) } as unknown as ConfigService);
   }
 
-  it('creates a valid deterministic mock QR and MD5 reference', () => {
-    const first = provider().createPaymentQr({ paymentId: 'payment-1', amount: 2.5, currency: 'USD' });
-    const second = provider().createPaymentQr({ paymentId: 'payment-1', amount: 2.5, currency: 'USD' });
-    expect(first).toEqual(second);
-    expect(first.qr).toMatch(/^000201/);
-    expect(first.qr).toMatch(/6304[0-9A-F]{4}$/);
-    expect(first.md5).toHaveLength(32);
+  it('never issues a payable QR in mock mode', () => {
+    expect(() => provider().createPaymentQr({ paymentId: 'payment-1', amount: 2.5, currency: 'USD' }))
+      .toThrow('Real KHQR payments require BAKONG_MODE=live');
+  });
+
+  it('creates a valid KHQR and MD5 reference in live mode', () => {
+    // QR generation is local; these placeholder settings never reach the Bakong API.
+    const live = provider({ BAKONG_MODE: 'live', BAKONG_API_URL: 'https://bakong.invalid', BAKONG_TOKEN: 'test-token', BAKONG_BANK_ACCOUNT: 'test_merchant@bkrt' });
+    const result = live.createPaymentQr({ paymentId: 'payment-1', amount: 2.5, currency: 'USD' });
+    expect(result.qr).toMatch(/^000201/);
+    expect(result.qr).toMatch(/6304[0-9A-F]{4}$/);
+    expect(result.md5).toHaveLength(32);
   });
 
   it('uses deterministic sandbox status without live credentials', async () => {

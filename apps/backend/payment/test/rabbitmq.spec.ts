@@ -1,6 +1,7 @@
 import { PaymentRabbitController } from '../src/messaging/rabbitmq';
 import { PaymentEventsPublisher } from '../src/messaging/payment-events';
 import { of } from 'rxjs';
+import { withLogContext } from '../src/logging';
 
 const context = () => { const channel = { ack: jest.fn(), nack: jest.fn() }; return { getChannelRef: () => channel, getMessage: () => ({}) } as any; };
 
@@ -8,8 +9,9 @@ describe('Payment RabbitMQ integration', () => {
   it('publishes durable payment event envelopes with correlation and idempotency fields', async () => {
     const emit = jest.fn().mockReturnValue(of(undefined));
     const publisher = new PaymentEventsPublisher({ emit } as any);
-    await publisher.publish('payment.completed', { paymentId: 'pay-1', userId: 'u-1' }, 'pay-1');
-    expect(emit).toHaveBeenCalledWith('payment.completed', expect.objectContaining({ eventType: 'payment.completed', correlationId: 'pay-1', idempotencyKey: 'payment-event:pay-1:payment.completed', payload: { paymentId: 'pay-1', userId: 'u-1' } }));
+    const correlationId = '3f2b8c1e-5a4d-4e9b-9c7a-1d2e3f4a5b6c';
+    await withLogContext({ correlation_id: correlationId }, () => publisher.publish('payment.completed', { paymentId: 'pay-1', userId: 'u-1' }, 'pay-1'));
+    expect(emit).toHaveBeenCalledWith('payment.completed', expect.objectContaining({ eventType: 'payment.completed', correlationId, idempotencyKey: 'payment-event:pay-1:payment.completed', payload: { paymentId: 'pay-1', userId: 'u-1' } }));
   });
 
   it('handles credit.reserve and acknowledges successful requests', async () => {

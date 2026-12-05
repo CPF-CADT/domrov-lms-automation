@@ -8,6 +8,10 @@ on:
       image:
         required: true
         type: string
+      runtime:
+        description: Test toolchain for the service (node or go)
+        type: string
+        default: node
     secrets:
       DOCKERHUB_TOKEN:
         required: false
@@ -16,7 +20,35 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.context }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: inputs.runtime == 'node'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ${{ inputs.context }}/package-lock.json
+      - if: inputs.runtime == 'node'
+        run: npm ci
+      - if: inputs.runtime == 'node'
+        run: npm test
+      - uses: actions/setup-go@v5
+        if: inputs.runtime == 'go'
+        with:
+          go-version-file: ${{ inputs.context }}/go.mod
+          cache-dependency-path: ${{ inputs.context }}/go.sum
+      - if: inputs.runtime == 'go'
+        run: go test ./...
+
   image:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
