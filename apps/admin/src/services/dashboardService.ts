@@ -23,13 +23,17 @@ class DashboardService {
    */
   async fetchStats(): Promise<DashboardStatsDto> {
     try {
-      const response = await apiClient.dashboard.getStats();
+      const [users, activeUsers, paymentSummary] = await Promise.all([
+        apiClient.users.getAll(1, 1),
+        apiClient.users.getAll(1, 1, "ACTIVE"),
+        apiClient.wallet.getSummary(),
+      ]);
       return {
-        totalUsers: response.totalUsers || 0,
-        activeUsers: response.activeUsers || 0,
-        totalTransactions: response.totalTransactions || 0,
-        totalRevenue: response.totalRevenue || 0,
-        monthlyGrowth: response.monthlyGrowth || 0,
+        totalUsers: users.total || 0,
+        activeUsers: activeUsers.total || 0,
+        totalTransactions: paymentSummary.totalTransactions || 0,
+        totalRevenue: paymentSummary.totalRevenue || 0,
+        monthlyGrowth: 0,
       };
     } catch (error) {
       console.error('Failed to fetch dashboard stats:', error);

@@ -380,6 +380,13 @@ const apiClient = {
 
   // Wallet endpoints (Admin)
   wallet: {
+    getSummary: () =>
+      request<{
+        totalTransactions: number;
+        totalRevenue: number;
+        completedTransactions: number;
+      }>("/admin/wallet/summary", "GET"),
+
     // Credit packages
     createPackage: (data: {
       name: string;

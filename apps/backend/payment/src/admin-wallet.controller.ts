@@ -41,6 +41,10 @@ export class AdminWalletController {
     return { success: true, data: await this.service.adminListTransactions(query) };
   }
 
+  @Get('summary') async summary() {
+    return { success: true, data: await this.service.adminSummary() };
+  }
+
   @Get('transactions/:transactionId') async transaction(@Param('transactionId') id: string) {
     return { success: true, data: toAdminTransactionResponse(await this.service.adminGetTransaction(id)) };
   }

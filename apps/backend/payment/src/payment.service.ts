@@ -138,6 +138,20 @@ export class PaymentService {
     return { data: items.map(t => this.mapAdminTransaction(t)), total, page, limit };
   }
 
+  async adminSummary() {
+    const result = await this.payments.createQueryBuilder('payment')
+      .select('COUNT(*)', 'totalTransactions')
+      .addSelect("COALESCE(SUM(CASE WHEN payment.status = 'completed' THEN payment.amount ELSE 0 END), 0)", 'totalRevenue')
+      .addSelect("COUNT(*) FILTER (WHERE payment.status = 'completed')", 'completedTransactions')
+      .getRawOne<{ totalTransactions: string; totalRevenue: string; completedTransactions: string }>();
+
+    return {
+      totalTransactions: Number(result?.totalTransactions ?? 0),
+      totalRevenue: Number(result?.totalRevenue ?? 0),
+      completedTransactions: Number(result?.completedTransactions ?? 0),
+    };
+  }
+
   async adminGetTransaction(id: string) {
     const transaction = await this.transactions.findOne({ where: { id } });
     if (transaction) return this.mapAdminTransaction(transaction);
