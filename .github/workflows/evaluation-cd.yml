@@ -1,7 +1,7 @@
 name: Evaluation CD
 on:
   workflow_run:
-    workflows: ["Evaluation Image CI"]
+    workflows: ["Evaluation CI"]
     types: [completed]
     branches: [main]
 
