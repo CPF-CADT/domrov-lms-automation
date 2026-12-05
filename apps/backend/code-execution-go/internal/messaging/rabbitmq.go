@@ -167,18 +167,24 @@ func (b *Broker) handleDelivery(ctx context.Context, delivery amqp091.Delivery, 
 	if saveErr != nil {
 		b.logger.LogError(ctx, slog.LevelError, "execution.result.save.failed", "Could not persist execution result", saveErr,
 			append(fields, slog.String("dependency", "postgres"), observability.ErrorCode(saveErr, "SAVE_RESULT_FAILED"))...)
+		b.reject(ctx, delivery, true)
+		return
 	}
 	publishErr := b.Publish(ctx, completedRoutingKey, result)
+	if publishErr != nil {
+		b.logger.LogError(ctx, slog.LevelError, "execution.result.publish.failed", "Could not publish execution result", publishErr,
+			append(fields, slog.String("dependency", "rabbitmq"), observability.ErrorCode(publishErr, "PUBLISH_RESULT_FAILED"))...)
+		b.reject(ctx, delivery, true)
+		return
+	}
 	if err := delivery.Ack(false); err != nil {
 		b.logger.LogError(ctx, slog.LevelError, "rabbitmq.consume.failed", "Could not acknowledge execution message", err,
 			append(fields, observability.ErrorCode(err, "ACK_FAILED"))...)
 		return
 	}
-	failed = saveErr != nil || publishErr != nil
-	if !failed {
-		b.logger.Log(ctx, slog.LevelDebug, "rabbitmq.consume.completed", "Acknowledged execution message",
-			append(fields, observability.Duration(started))...)
-	}
+	failed = false
+	b.logger.Log(ctx, slog.LevelDebug, "rabbitmq.consume.completed", "Acknowledged execution message",
+		append(fields, observability.Duration(started))...)
 }
 
 func (b *Broker) reject(ctx context.Context, delivery amqp091.Delivery, requeue bool) {

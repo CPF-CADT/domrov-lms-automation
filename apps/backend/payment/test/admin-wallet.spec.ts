@@ -45,8 +45,7 @@ async function makeService(overrides: any = {}) {
     { provide: getRepositoryToken(WalletTransaction), useValue: overrides.transactions ?? repos() },
     { provide: getRepositoryToken(IdempotencyRecord), useValue: overrides.idempotency ?? repos() },
     { provide: DataSource, useValue: overrides.dataSource ?? {} },
-    { provide: BakongProvider, useValue: {} }, { provide: PaymentGateway, useValue: {} },
-    { provide: PaymentProofOcrService, useValue: {} }, { provide: PaymentEventsPublisher, useValue: {} },
+    { provide: BakongProvider, useValue: {} }, { provide: PaymentGateway, useValue: {} }, { provide: PaymentProofOcrService, useValue: {} }, { provide: PaymentEventsPublisher, useValue: {} },
   ]}).compile();
   return module.get(PaymentService);
 }

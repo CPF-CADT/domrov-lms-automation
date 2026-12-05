@@ -228,8 +228,10 @@ services:
 
     healthcheck:
       test:
-        - CMD-SHELL
-        - wget -qO- http://localhost:3003/health/ready || exit 1
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://localhost:3003/health/ready', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
       interval: 10s
       timeout: 5s
       retries: 10
@@ -359,7 +361,6 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: "${RABBITMQ_DEFAULT_USER:-domrov}"
       RABBITMQ_DEFAULT_PASS: "${RABBITMQ_DEFAULT_PASS:-domrov}"
-      RABBITMQ_LOAD_DEFINITIONS: "/etc/rabbitmq/definitions.json"
 
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq

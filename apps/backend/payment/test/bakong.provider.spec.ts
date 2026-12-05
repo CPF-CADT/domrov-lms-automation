@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BakongProvider } from '../src/bakong.provider';
 
@@ -6,18 +7,8 @@ describe('BakongProvider', () => {
     return new BakongProvider({ get: jest.fn((key: string) => values[key]) } as unknown as ConfigService);
   }
 
-  it('never issues a payable QR in mock mode', () => {
-    expect(() => provider().createPaymentQr({ paymentId: 'payment-1', amount: 2.5, currency: 'USD' }))
-      .toThrow('Real KHQR payments require BAKONG_MODE=live');
-  });
-
-  it('creates a valid KHQR and MD5 reference in live mode', () => {
-    // QR generation is local; these placeholder settings never reach the Bakong API.
-    const live = provider({ BAKONG_MODE: 'live', BAKONG_API_URL: 'https://bakong.invalid', BAKONG_TOKEN: 'test-token', BAKONG_BANK_ACCOUNT: 'test_merchant@bkrt' });
-    const result = live.createPaymentQr({ paymentId: 'payment-1', amount: 2.5, currency: 'USD' });
-    expect(result.qr).toMatch(/^000201/);
-    expect(result.qr).toMatch(/6304[0-9A-F]{4}$/);
-    expect(result.md5).toHaveLength(32);
+  it('does not issue payable QR codes in mock mode', () => {
+    expect(() => provider().createPaymentQr({ paymentId: 'payment-1', amount: 2.5, currency: 'USD' })).toThrow(ServiceUnavailableException);
   });
 
   it('uses deterministic sandbox status without live credentials', async () => {

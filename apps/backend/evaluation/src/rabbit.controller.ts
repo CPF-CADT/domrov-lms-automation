@@ -2,6 +2,7 @@ import { markTelemetryFailure, withMessagingSpan } from './telemetry';
 import { Controller } from '@nestjs/common';
 import { Ctx, EventPattern, Payload, RmqContext } from '@nestjs/microservices';
 import { TimeoutError } from 'rxjs';
+import { QueryFailedError } from 'typeorm';
 import { Envelope, EvaluationRequest, unwrap } from './contracts';
 import { EvaluationService } from './evaluation.service';
 import { logger, newId, safeId, withLogContext } from './logging';
@@ -50,14 +51,19 @@ export class RabbitController {
         }
       } catch (error) {
         markTelemetryFailure();
+        const databaseCode = error instanceof QueryFailedError
+          ? String((error.driverError as { code?: string })?.code ?? '')
+          : '';
+        const permanent = databaseCode.startsWith('22') || databaseCode.startsWith('23');
+        const shouldRequeue = requeue && !fields.redelivered && !permanent;
         logger.exception('rabbitmq.consume.failed', 'Message processing failed', error, {
           ...fields,
           outcome: 'failed',
-          requeue,
+          requeue: shouldRequeue,
           duration_ms: performance.now() - startedAt,
           error_code: error instanceof TimeoutError ? 'RABBITMQ_OPERATION_TIMEOUT' : 'RABBITMQ_DELIVERY_FAILED',
         });
-        context.getChannelRef().nack(delivery, false, requeue);
+        context.getChannelRef().nack(delivery, false, shouldRequeue);
       }
     }));
   }
