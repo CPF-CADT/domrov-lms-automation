@@ -5,6 +5,7 @@ import { Plus, Edit2, Eye, Trash2, Loader2 } from "lucide-react";
 import assessmentService from "@/services/assessmentService";
 import type { AssessmentListItemDto } from "@/types/assessment";
 import { routes } from "@/lib/routes";
+import Swal from "sweetalert2";
 
 /**
  * TeacherAssignmentTab - TEACHER-SPECIFIC
@@ -95,7 +96,12 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
       setAssignments((prev) => prev.filter((a) => a.id !== assignmentId));
     } catch (err) {
       console.error("Delete failed:", err);
-      alert("Failed to delete. Please try again.");
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to delete",
+        text: "Please try again.",
+        confirmButtonText: "OK",
+      });
     } finally {
       setDeletingId(null);
     }
@@ -174,7 +180,12 @@ export default function TeacherAssignmentTab({ classId }: { classId: string }) {
       navigate(routes.assignmentEdit(classId, draftId));
     } catch (err: unknown) {
       console.error("Failed to create draft:", err);
-      alert(errorDetails(err)?.message ?? "Failed to create assignment draft");
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to create assignment",
+        text: errorDetails(err)?.message ?? "Failed to create assignment draft",
+        confirmButtonText: "OK",
+      });
     } finally {
       setCreatingDraft(false);
     }

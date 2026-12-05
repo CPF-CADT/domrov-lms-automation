@@ -113,7 +113,12 @@ export default function ClassesDetail({ onBack }: ClassesDetailProps) {
       setClassList(prev => prev.filter(c => c.id.toString() !== deleteModalState.classId));
       setDeleteModalState({ isOpen: false, classId: null, className: "" });
     } catch (err) {
-      alert("Error deleting class: " + (err instanceof Error ? err.message : err));
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to delete class",
+        text: err instanceof Error ? err.message : String(err),
+        confirmButtonText: "OK",
+      });
     }
   }, [deleteModalState.classId]);
 

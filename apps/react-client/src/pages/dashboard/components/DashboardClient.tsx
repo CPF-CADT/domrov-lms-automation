@@ -117,7 +117,12 @@ export default function DashboardClient() {
       setClassList(prev => prev.filter(c => c.id.toString() !== deleteModalState.classId));
       setDeleteModalState({ isOpen: false, classId: null, className: "" });
     } catch (err) {
-      alert("Error deleting class: " + (err instanceof Error ? err.message : err));
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to delete class",
+        text: err instanceof Error ? err.message : String(err),
+        confirmButtonText: "OK",
+      });
     }
   }, [deleteModalState.classId]);
 
@@ -130,7 +135,12 @@ export default function DashboardClient() {
       await classService.leaveClass(classId);
       setClassList((previous) => previous.filter((item) => item.id.toString() !== classId));
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Could not leave class");
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to leave class",
+        text: err instanceof Error ? err.message : "Could not leave class",
+        confirmButtonText: "OK",
+      });
     }
   }, []);
 

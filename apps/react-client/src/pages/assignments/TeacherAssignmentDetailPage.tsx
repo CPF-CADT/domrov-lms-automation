@@ -17,6 +17,7 @@ import ClassSidebar from "@/pages/classes/components/ClassSidebar";
 import { getAssessmentDetails, deleteAssessment } from "@/services/assessmentService";
 import type { AssessmentDetailDto } from "@/types/assessment";
 import { routes } from "@/lib/routes";
+import Swal from "sweetalert2";
 
 function formatDate(value?: string | Date) {
   if (!value) return "No due date";
@@ -79,10 +80,20 @@ export default function TeacherAssignmentDetail() {
     if (!resolvedAssignmentId || !confirm("Are you sure you want to delete this assignment?")) return;
     try {
       await deleteAssessment(resolvedAssignmentId);
-      alert("Assignment deleted successfully");
+      await Swal.fire({
+        icon: "success",
+        title: "Assignment deleted",
+        text: "The assignment was deleted successfully.",
+        confirmButtonText: "OK",
+      });
       navigate(routes.classAssignments(classId));
     } catch (err: unknown) {
-      alert("Failed to delete assignment: " + (err instanceof Error ? err.message : "Unknown error"));
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to delete assignment",
+        text: err instanceof Error ? err.message : "Unknown error",
+        confirmButtonText: "OK",
+      });
     }
   };
 

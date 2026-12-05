@@ -1,4 +1,5 @@
 import { errorDetails } from '@/utils/error';
+import Swal from "sweetalert2";
 import { useEffect, useState, useCallback, useRef } from "react";
 import CreateTeamModal from "../components/CreateTeamModal";
 import teamService from "@/services/teamService";
@@ -470,7 +471,12 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
     const currentCount =
       (assignments[teamId]?.length ?? 0) + (team.members?.length ?? 0);
     if (currentCount >= team.maxMembers) {
-      alert(`"${team.name}" is full (${team.maxMembers} members max).`);
+      await Swal.fire({
+        icon: "warning",
+        title: "Team is full",
+        text: `"${team.name}" is full (${team.maxMembers} members max).`,
+        confirmButtonText: "OK",
+      });
       return;
     }
 
@@ -485,7 +491,12 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
         return next;
       });
     } catch (error: unknown) {
-      alert(errorDetails(error)?.response?.data?.message || "Failed to add student to the team.");
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to add student",
+        text: errorDetails(error)?.response?.data?.message || "Failed to add student to the team.",
+        confirmButtonText: "OK",
+      });
     } finally {
       dragStudent.current = null;
     }
@@ -496,7 +507,12 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
       await teamService.removeMember(teamId, studentId);
       await fetchTeams();
     } catch (error: unknown) {
-      alert(errorDetails(error)?.response?.data?.message || "Failed to remove student from the team.");
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to remove student",
+        text: errorDetails(error)?.response?.data?.message || "Failed to remove student from the team.",
+        confirmButtonText: "OK",
+      });
     }
   };
 
@@ -511,7 +527,12 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
         return next;
       });
     } catch {
-      alert("Failed to delete team. Please try again.");
+      await Swal.fire({
+        icon: "error",
+        title: "Unable to delete team",
+        text: "Please try again.",
+        confirmButtonText: "OK",
+      });
     }
   };
 
