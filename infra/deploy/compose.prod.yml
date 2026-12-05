@@ -132,6 +132,8 @@ services:
       - academic_files:/data/files
 
     depends_on:
+      user:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
 
