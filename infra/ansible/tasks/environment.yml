@@ -1,0 +1,37 @@
+---
+- name: Check for an existing production env file
+  ansible.builtin.stat:
+    path: "{{ deploy_root }}/.env.production"
+  register: production_env
+- name: Read the current env without logging credentials or release tags
+  ansible.builtin.slurp:
+    src: "{{ deploy_root }}/.env.production"
+  register: existing_env
+  when: production_env.stat.exists
+  no_log: true
+- name: Prepare the production env and preserve live image tags and secrets
+  ansible.builtin.template:
+    src: production.env.j2
+    dest: "{{ deploy_root }}/.env.production"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0600"
+    backup: false
+    validate: >-
+      docker compose --project-directory {{ deploy_root }}
+      --env-file %s -f {{ deploy_root }}/infra/deploy/compose.prod.yml config --quiet
+  vars:
+    prior_env: "{{ existing_env.content | default('') | b64decode }}"
+  no_log: true
+  diff: false
+- name: Authenticate to Docker Hub when a pull token is supplied
+  become_user: ubuntu
+  community.docker.docker_login:
+    username: "{{ domrov_dockerhub_user }}"
+    password: "{{ domrov_dockerhub_token }}"
+    reauthorize: "{{ ansible_check_mode }}"
+  when:
+    - domrov_dockerhub_user | default('') | length > 0
+    - domrov_dockerhub_token | default('') | length > 0
+  no_log: true
+  tags: [dockerhub]

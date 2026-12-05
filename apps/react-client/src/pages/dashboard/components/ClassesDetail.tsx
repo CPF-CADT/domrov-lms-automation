@@ -178,7 +178,12 @@ export default function ClassesDetail({ onBack }: ClassesDetailProps) {
                 console.log("Leave class:", id);
               }}
               onDeleteClass={(id) => {
-                console.log("Delete class:", id);
+                const classItem = classList.find(c => c.id.toString() === id);
+                setDeleteModalState({
+                  isOpen: true,
+                  classId: id,
+                  className: classItem?.name ?? "this class",
+                });
               }}
               onShareClass={(id) => {
                 console.log("Share class:", id);

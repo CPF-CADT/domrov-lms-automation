@@ -7,6 +7,8 @@ import { deletePendingPayment, getPaymentHistory, getPaymentStatus, startPayment
 import { STORAGE_KEYS, storage } from "@/lib/Storage";
 import { API_BASE_URL } from "@/lib/apiBaseUrl";
 import Khqr from "./Khqr";
+import khqrLogo from "../../../../assets/KHQR.png";
+import abaLogo from "../../../../assets/ABA.png";
 
 const CUSTOM_PRICE_RATE = 0.00157302;
 const PAYMENT_TIMEOUT = 300000;
@@ -325,9 +327,10 @@ export default function CreditPurchaseClient() {
 
     // --- Start Payment ---
     const handleProcessPayment = async () => {
-        if (paymentMethod === "KHQR") {
-            if (selectedPackId === "custom") {
-                setError("Custom packages are currently not supported via Bakong directly. Please select a standard package.");
+        {
+            const paymentPackageId = selectedPackId === "custom" ? undefined : selectedPackId;
+            if (!paymentPackageId) {
+                setError("Select a credit package before paying.");
                 return;
             }
 
@@ -341,7 +344,7 @@ export default function CreditPurchaseClient() {
             paymentSuccessHandledRef.current = null;
 
             try {
-                const response = await startPayment(selectedPackId);
+                const response = await startPayment(paymentPackageId);
                 if (!response.id || !response.qr) throw new Error("Payment service did not return a QR code");
                 activePaymentIdRef.current = response.id;
                 setPaymentData({ paymentId: response.id, message: response.qr, packageName: response.packageName, amount: Number(response.amount) });
@@ -351,8 +354,6 @@ export default function CreditPurchaseClient() {
                 setIsProcessingPayment(false);
                 setIsPaymentModalOpen(false);
             }
-        } else {
-            alert("Processing ABA Payment...");
         }
     };
 
@@ -625,18 +626,18 @@ export default function CreditPurchaseClient() {
                                             }`}
                                     >
                                         <div className="flex items-center gap-2 flex-shrink-0">
-                                            <img src="/assets/KHQR.png" alt="KHQR" className="w-8 h-8 rounded" />
+                                            <img src={khqrLogo} alt="KHQR" className="h-8 w-8 rounded object-contain" />
                                             <span className="text-xs font-bold text-blue-600">KHQR</span>
                                         </div>
                                     </button>
 
                                     {/* ABA */}
                                     <button
-                                        disabled
-                                        className="flex items-center justify-start flex-1 gap-3 p-4 border-2 rounded-lg opacity-50 cursor-not-allowed border-slate-200"
+                                        onClick={() => setPaymentMethod("ABA")}
+                                        className={`flex items-center justify-start flex-1 gap-3 p-4 border-2 rounded-lg transition ${paymentMethod === "ABA" ? "border-blue-600 bg-blue-50" : "border-slate-200 bg-white hover:border-slate-300"}`}
                                     >
                                         <div className="flex items-center gap-2 flex-shrink-0">
-                                            <img src="/assets/ABA.png" alt="ABA" className="w-8 h-8 rounded" />
+                                            <img src={abaLogo} alt="ABA" className="h-8 w-8 rounded object-contain" />
                                             <span className="text-xs font-bold text-slate-500">ABA</span>
                                         </div>
                                     </button>
@@ -661,8 +662,8 @@ export default function CreditPurchaseClient() {
                             {/* PAY NOW BUTTON */}
                             <button
                                 onClick={handleProcessPayment}
-                                disabled={!termsAgreed || packages.length === 0 || paymentMethod !== "KHQR"}
-                                className={`w-full py-3 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition ${termsAgreed && paymentMethod === "KHQR"
+                                disabled={!termsAgreed}
+                                className={`w-full py-3 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition ${termsAgreed
                                     ? "bg-slate-900 text-white hover:bg-slate-800"
                                     : "bg-slate-300 text-slate-500 cursor-not-allowed"
                                     }`}

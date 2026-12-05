@@ -57,7 +57,7 @@ export async function getFreeEvaluationQuota(): Promise<{ provider: string; mode
  */
 export async function fetchAIProviders(): Promise<AIProviderDto[]> {
   const response = (await axiosInstance.get('/user-ai/providers')).data;
-  return response.data;
+  return Array.isArray(response) ? response : (Array.isArray(response?.data) ? response.data : []);
 }
 
 /**
@@ -76,7 +76,7 @@ export async function createAIKey(
  */
 export async function fetchAIKeys(): Promise<UserAIKeyResponseDto[]> {
   const response = (await axiosInstance.get('/user-ai')).data;
-  return response.data;
+  return Array.isArray(response) ? response : (Array.isArray(response?.data) ? response.data : []);
 }
 
 /**

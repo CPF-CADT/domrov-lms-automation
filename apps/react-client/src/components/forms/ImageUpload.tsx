@@ -7,6 +7,7 @@ import type { CloudinaryUploadResponse } from "@/types/file";
 interface ImageUploadProps {
     /** Callback when image is successfully uploaded */
     onSuccess?: (result: CloudinaryUploadResponse) => void;
+    onPreview?: (dataUrl: string) => void;
     /** Callback when upload fails */
     onError?: (error: string) => void;
     /** Current image URL (for preview) */
@@ -21,6 +22,7 @@ interface ImageUploadProps {
 
 export default function ImageUpload({
     onSuccess,
+    onPreview,
     onError,
     currentImageUrl,
     maxSizeMB = 10,
@@ -59,7 +61,9 @@ export default function ImageUpload({
             // Create preview
             const reader = new FileReader();
             reader.onload = (e) => {
-                setPreview(e.target?.result as string);
+                const dataUrl = e.target?.result as string;
+                setPreview(dataUrl);
+                onPreview?.(dataUrl);
             };
             reader.readAsDataURL(file);
         },

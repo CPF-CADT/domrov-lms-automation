@@ -91,7 +91,10 @@ func (s Sandbox) Run(parent context.Context, req Request) Result {
 	}
 	timeoutMs := req.Limits.TimeoutMs
 	if timeoutMs <= 0 || timeoutMs > 30000 {
-		timeoutMs = 5000
+		// The first execution may need Docker to pull the trusted runtime image.
+		// Keep the hard maximum at 30 seconds, but do not expire a valid run
+		// during image startup after only five seconds.
+		timeoutMs = 30000
 	}
 	memoryMb := req.Limits.MemoryMb
 	if memoryMb <= 0 || memoryMb > 512 {
@@ -127,7 +130,12 @@ func (s Sandbox) Run(parent context.Context, req Request) Result {
 	}
 	ctx, cancel := context.WithTimeout(parent, time.Duration(timeoutMs)*time.Millisecond)
 	defer cancel()
-	args := []string{"run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", fmt.Sprintf("%dm", memoryMb), "--cpus", cpu, "--pids-limit", "64", "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m", "-v", workspace + ":/workspace:rw", "-w", "/workspace", image, "sh", "-lc", req.Command}
+	// Keep the submitted snapshot read-only, but execute from a temporary
+	// executable filesystem. Docker Desktop can mount host bind volumes with
+	// noexec semantics, which makes freshly compiled binaries fail with
+	// "Permission denied" even though compilation succeeds.
+	command := "cp -a /workspace/. /runner/ && cd /runner && " + req.Command
+	args := []string{"run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", fmt.Sprintf("%dm", memoryMb), "--cpus", cpu, "--pids-limit", "64", "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m", "--tmpfs", "/runner:rw,exec,nosuid,size=64m", "-v", workspace + ":/workspace:ro", "-w", "/runner", image, "sh", "-lc", command}
 	cmd := exec.CommandContext(ctx, s.DockerBinary, args...)
 	cmd.Stdin = strings.NewReader(req.Stdin)
 	var stdout, stderr bytes.Buffer

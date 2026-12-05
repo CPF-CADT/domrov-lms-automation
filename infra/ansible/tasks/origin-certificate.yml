@@ -1,0 +1,44 @@
+---
+- name: Read the local origin certificate public key
+  ansible.builtin.command:
+    argv: [openssl, x509, -pubkey, -noout, -in, "{{ playbook_dir }}/../certificates/domrov.pem"]
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  register: origin_certificate_public_key
+
+- name: Read only the public part of the local origin private key
+  ansible.builtin.command:
+    argv: [openssl, pkey, -in, "{{ playbook_dir }}/../certificates/domrov.key", -passin, "pass:", -pubout]
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  register: origin_private_public_key
+  no_log: true
+
+- name: Ensure the local origin certificate and private key match
+  ansible.builtin.assert:
+    that: origin_certificate_public_key.stdout == origin_private_public_key.stdout
+    fail_msg: The certificate and private key in infra/certificates/ do not match.
+
+- name: Create the Nginx certificate directory
+  ansible.builtin.file:
+    path: "{{ cert_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Upload the origin certificate and private key
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../certificates/{{ item.name }}"
+    dest: "{{ cert_dir }}/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+    force: false
+  loop:
+    - {name: domrov.pem, mode: "0644"}
+    - {name: domrov.key, mode: "0600"}
+  no_log: true
+  diff: false

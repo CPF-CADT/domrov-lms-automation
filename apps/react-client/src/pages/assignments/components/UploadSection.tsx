@@ -21,7 +21,7 @@ interface UploadSectionProps {
   uploadedFiles: UploadedFile[];
   onFilesAdded: (files: UploadedFile[]) => void;
   onFileRemoved: (index: number) => void;
-  onResourcesChanged?: (resources: { resourceId?: number }[]) => void;
+  onResourcesChanged?: (resources: { resourceId?: string | number }[]) => Promise<void> | void;
   assignmentId?: string;
   submissionId?: number;
   submissionMethod?: string;
@@ -50,9 +50,10 @@ export default function UploadSection({
   onSubmissionStateChange,
   isEditDisabled = false
 }: UploadSectionProps) {
+  const normalizedSubmissionMethod = submissionMethod.toUpperCase();
   const [isDragging, setIsDragging] = useState(false);
   const [uploadMode, setUploadMode] = useState<'file' | 'link'>(
-    submissionMethod === 'LINK' ? 'link' : 'file'
+    normalizedSubmissionMethod === 'LINK' || normalizedSubmissionMethod === 'GITHUB' ? 'link' : 'file'
   );
   const [linkInput, setLinkInput] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -66,9 +67,9 @@ export default function UploadSection({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Determine allowed modes based on submission method
-  const allowFileUpload = submissionMethod === 'ANY' || submissionMethod === 'FILE';
-  const allowLinkSubmission = submissionMethod === 'ANY' || submissionMethod === 'LINK';
-  const showModeSelector = submissionMethod === 'ANY';
+  const allowFileUpload = normalizedSubmissionMethod === 'ANY' || normalizedSubmissionMethod === 'FILE' || normalizedSubmissionMethod === 'ZIP';
+  const allowLinkSubmission = normalizedSubmissionMethod === 'ANY' || normalizedSubmissionMethod === 'LINK' || normalizedSubmissionMethod === 'GITHUB';
+  const showModeSelector = normalizedSubmissionMethod === 'ANY';
 
   // Reset mode to file when all files are removed
   useEffect(() => {
@@ -197,9 +198,8 @@ export default function UploadSection({
 
   const handleFiles = async (files: File[]) => {
     if (isUploading || files.length === 0) return;
-    // Check if submission ID is available
-    if (!submissionId) {
-      setError("Submission data is still loading. Please wait a moment and try again.");
+    if (!assignmentId || assignmentId === "default") {
+      setError("Assignment ID is missing. Please reload the page and try again.");
       return;
     }
 
@@ -209,14 +209,14 @@ export default function UploadSection({
     setSuccessMessage(null);
     try {
       const uploadedFilesList: UploadedFile[] = [];
-      const resources: { resourceId?: number }[] = [];
+        const resources: { resourceId?: string | number }[] = [];
 
       // Upload each file through the authenticated NestJS local-storage endpoint.
       for (const [index, file] of files.entries()) {
         const uploadResponse = await fileUploadService.uploadFileFlow(
           file,
           'submission',
-          submissionId,
+          submissionId ?? assignmentId,
           (progress) => {
             setUploadProgress(Math.round(((index + progress / 100) / files.length) * 100));
           }
@@ -242,7 +242,7 @@ export default function UploadSection({
 
       // Update submission with all resources including new ones
       if (resources.length > 0) {
-        onResourcesChanged?.(resources);
+          await onResourcesChanged?.(resources);
       }
 
       onUploadComplete?.({ files: uploadedFilesList });
@@ -279,7 +279,7 @@ export default function UploadSection({
 
       // Update submission with the new resource
       if (notifyResponse.resourceId) {
-        onResourcesChanged?.([{ resourceId: notifyResponse.resourceId }]);
+          await onResourcesChanged?.([{ resourceId: notifyResponse.resourceId }]);
       }
 
       setLinkInput('');
@@ -397,12 +397,6 @@ export default function UploadSection({
       {(submissionStatus !== "SUBMITTED" || uploadedFiles.length === 0) && evaluationStatus !== true && (
         <>
           {/* Submission Loading State */}
-          {!submissionId && (
-            <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg flex items-center gap-2">
-              <span className="inline-block w-4 h-4 border-2 border-yellow-500 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm text-yellow-900 font-medium">Loading submission data...</p>
-            </div>
-          )}
 
           {/* Submission Type Restriction Message - When not ANY */}
           {!showModeSelector && (
@@ -432,24 +426,22 @@ export default function UploadSection({
           {/* File Upload Area */}
           {((uploadMode === 'file' && allowFileUpload) || uploadedFiles.length === 0) && (
             <div
-              onDragEnter={!submissionId ? undefined : handleDragEnter}
-              onDragOver={!submissionId ? undefined : handleDragOver}
-              onDragLeave={!submissionId ? undefined : handleDragLeave}
-              onDrop={!submissionId ? undefined : handleDrop}
+              onDragEnter={handleDragEnter}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
               className={`
                 relative border-2 border-dashed rounded-2xl p-8 text-center transition-all mb-6
-                ${!submissionId ? 'border-slate-300 bg-slate-50 cursor-not-allowed opacity-60' : ''}
-                ${submissionId && isDragging ? 'border-blue-500 bg-blue-50 cursor-pointer' : ''}
-                ${submissionId && !isDragging ? 'border-slate-300 hover:border-blue-400 hover:bg-slate-50 cursor-pointer' : ''}
+                ${isDragging ? 'border-blue-500 bg-blue-50 cursor-pointer' : 'border-slate-300 hover:border-blue-400 hover:bg-slate-50 cursor-pointer'}
               `}
-              onClick={!submissionId ? undefined : handleBrowseFiles}
+              onClick={handleBrowseFiles}
             >
               <input
                 ref={fileInputRef}
                 type="file"
                 multiple
                 onChange={handleFileInput}
-                disabled={!submissionId || isUploading}
+                disabled={isUploading}
                 className="hidden"
               />
               <div className="flex flex-col items-center gap-3">
@@ -492,7 +484,7 @@ export default function UploadSection({
                 />
                 <button
                   onClick={handleAddLink}
-                  disabled={!linkInput.trim() || isUploading || !submissionId}
+                  disabled={!linkInput.trim() || isUploading}
                   className="px-6 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-all"
                 >
                   {isUploading ? 'Adding...' : 'Add Link'}

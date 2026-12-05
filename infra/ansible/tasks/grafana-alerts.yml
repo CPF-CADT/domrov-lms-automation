@@ -1,0 +1,29 @@
+---
+- name: Sync Grafana provisioning including HTTP 500 alerts
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../observability/grafana/provisioning/"
+    dest: "{{ deploy_root }}/infra/observability/grafana/provisioning/"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+    directory_mode: "0755"
+  register: grafana_provisioning
+
+- name: Apply Grafana SMTP settings and load provisioned alerts
+  community.docker.docker_compose_v2:
+    services: [grafana]
+    dependencies: false
+    state: present
+    pull: missing
+    recreate: "{{ 'always' if grafana_provisioning.changed else 'auto' }}"
+
+- name: Wait for Grafana after applying alert configuration
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8005/api/health
+    use_proxy: false
+    use_netrc: false
+  register: grafana_alerting_health
+  until: grafana_alerting_health.status | default(0) == 200
+  retries: 8
+  delay: 5
+  when: not ansible_check_mode

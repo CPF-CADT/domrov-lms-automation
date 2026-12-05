@@ -5,20 +5,22 @@ export interface Team {
   leader_id: number;
   class_id: string;
   name: string;
-  max_member: number;
+  max_members: number;
   join_code: string;
+  coverImageUrl?: string;
 }
 
 // API DTOs
 export interface CreateTeamDto {
   name: string;
-  maxMember: number;
+  maxMembers: number;
   classId: string;
+  coverImageUrl?: string;
 }
 
 export interface CreateTeamItemDto {
   name: string;
-  maxMember: number;
+  maxMembers: number;
   leaderId?: number;
   memberIds?: number[];
 }
@@ -32,9 +34,10 @@ export interface TeamResponseDto {
   id: number;
   name: string;
   joinCode: string;
-  maxMember: number;
+  maxMembers: number;
   leader: UserResponseDto | null;
   members?: UserResponseDto[];
+  coverImageUrl?: string;
 }
 
 export interface JoinTeamDto {

@@ -34,7 +34,27 @@ export async function getAssessmentsByClassSession(classId: string | number, ses
  */
 export async function getAssessmentDetails(assessmentId: string | number): Promise<AssessmentDetailDto> {
   const response = (await axiosInstance.get(`/assessments/${assessmentId}`)).data;
-  return response.data;
+  const detail = response.data as AssessmentDetailDto;
+
+  // The academic service returns assignment resources as raw resource rows,
+  // while the legacy client DTO uses `{ resource: {...} }`. Normalize both
+  // shapes here so detail pages never dereference an absent `resource` field.
+  if (detail && Array.isArray(detail.resources)) {
+    detail.resources = detail.resources.map((entry: any) => {
+      if (entry?.resource) return entry;
+      return {
+        id: entry?.id,
+        resource: {
+          id: entry?.id,
+          title: entry?.title,
+          type: entry?.type,
+          url: entry?.url,
+        },
+      };
+    });
+  }
+
+  return detail;
 }
 
 /**

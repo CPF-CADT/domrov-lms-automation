@@ -15,7 +15,7 @@ interface StudentPortalProps {
   uploadedFiles: UploadedFile[];
   onFilesAdded: (files: UploadedFile[]) => void;
   onFileRemoved: (index: number) => void;
-  onResourcesChanged?: (resources: { resourceId?: number }[]) => void;
+  onResourcesChanged?: (resources: { resourceId?: string | number }[]) => Promise<void> | void;
   assignmentId?: string;
   submissionId?: number;
   submissionMethod?: string;

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useNavigate, Link, useParams } from "react-router-dom";
 import ImageUpload from "@/components/forms/ImageUpload";
 import classService from "@/services/classService";
 import type { CloudinaryUploadResponse } from "@/types/file";
@@ -13,6 +13,8 @@ interface CreateClassFormData {
 
 export default function CreateClass() {
     const navigate = useNavigate();
+    const { classId } = useParams<{ classId?: string }>();
+    const isEditMode = Boolean(classId);
     const [formData, setFormData] = useState<CreateClassFormData>({
         name: "",
         description: "",
@@ -21,6 +23,14 @@ export default function CreateClass() {
     const [errors, setErrors] = useState<Partial<Record<keyof CreateClassFormData, string>>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!classId) return;
+        void classService.getMyClasses().then((classes) => {
+            const current = classes.find((item) => String(item.id) === String(classId));
+            if (current) setFormData({ name: current.name || "", description: current.description || "", coverImageUrl: current.coverImageUrl });
+        }).catch((err) => setSubmitError(err instanceof Error ? err.message : "Failed to load class"));
+    }, [classId]);
 
     const validate = (): boolean => {
         const newErrors: Partial<Record<keyof CreateClassFormData, string>> = {};
@@ -41,12 +51,13 @@ export default function CreateClass() {
         setSubmitError(null);
 
         try {
-            const result = await classService.createClass({
-                name: formData.name.trim(),
-                description: formData.description.trim() || undefined,
-                coverImageUrl: formData.coverImageUrl,
-            });
-            navigate(routes.classGeneral(result.id));
+            if (isEditMode && classId) {
+                await classService.updateClass(classId, { name: formData.name.trim(), description: formData.description.trim() || undefined, coverImageUrl: formData.coverImageUrl });
+                navigate(routes.classGeneral(classId));
+            } else {
+                const result = await classService.createClass({ name: formData.name.trim(), description: formData.description.trim() || undefined, coverImageUrl: formData.coverImageUrl });
+                navigate(routes.classGeneral(result.id));
+            }
         } catch (err) {
             setSubmitError(err instanceof Error ? err.message : "Failed to create class");
         } finally {
@@ -87,8 +98,8 @@ export default function CreateClass() {
                             </svg>
                         </Link>
                         <div>
-                            <h1 className="text-xl font-semibold">Create a New Class</h1>
-                            <p className="text-sm text-blue-100">Set up your class details</p>
+                            <h1 className="text-xl font-semibold">{isEditMode ? "Edit Class" : "Create a New Class"}</h1>
+                            <p className="text-sm text-blue-100">{isEditMode ? "Update your class details" : "Set up your class details"}</p>
                         </div>
                     </div>
                 </div>
@@ -97,9 +108,9 @@ export default function CreateClass() {
             {/* Main Content */}
             <main className="w-full px-5 py-5">
                 <form onSubmit={handleSubmit}>
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                        {/* Left Column - Form */}
-                        <div className="lg:col-span-2 space-y-6">
+                    <div className="w-full">
+                        {/* Class form */}
+                        <div className="w-full space-y-6">
                             {/* Cover Image Section */}
                             <section className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                                 <h2 className="text-lg font-semibold text-slate-900 mb-1">Cover Image</h2>
@@ -109,6 +120,7 @@ export default function CreateClass() {
                                     label=""
                                     maxSizeMB={5}
                                     currentImageUrl={formData.coverImageUrl}
+                                    onPreview={(dataUrl) => setFormData((prev) => ({ ...prev, coverImageUrl: dataUrl }))}
                                     onSuccess={handleImageUploadSuccess}
                                     onError={handleImageUploadError}
                                 />
@@ -200,58 +212,15 @@ export default function CreateClass() {
                                                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                                             </svg>
-                                            Creating...
+                                            {isEditMode ? "Saving..." : "Creating..."}
                                         </>
                                     ) : (
-                                        "Create Class"
+                                        isEditMode ? "Save Changes" : "Create Class"
                                     )}
                                 </button>
                             </div>
                         </div>
 
-                        {/* Right Column - Preview */}
-                        <div className="lg:col-span-1">
-                            <div className="sticky top-8">
-                                <section className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                                    <h2 className="text-lg font-semibold text-slate-900 mb-4">Preview</h2>
-
-                                    {/* Preview Card */}
-                                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                                        {formData.coverImageUrl ? (
-                                            <img
-                                                src={formData.coverImageUrl}
-                                                alt="Class cover"
-                                                className="w-full h-28 object-cover"
-                                            />
-                                        ) : (
-                                            <div className="w-full h-28 bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center">
-                                                <span className="text-3xl font-bold text-slate-400">
-                                                    {formData.name
-                                                        ? formData.name.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2)
-                                                        : "CL"}
-                                                </span>
-                                            </div>
-                                        )}
-                                        <div className="p-4">
-                                            <h3 className="font-semibold text-slate-900 truncate">
-                                                {formData.name || "Class Name"}
-                                            </h3>
-                                            <p className="text-sm text-slate-500 line-clamp-2 mt-1">
-                                                {formData.description || "No description provided"}
-                                            </p>
-                                            <div className="mt-3 pt-3 border-t border-slate-100">
-                                                <p className="text-xs text-slate-400">Join Code</p>
-                                                <p className="text-sm font-mono text-slate-600">ABC123</p>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <p className="text-xs text-slate-500 mt-4 text-center">
-                                        This is how your class card will appear
-                                    </p>
-                                </section>
-                            </div>
-                        </div>
                     </div>
                 </form>
             </main>

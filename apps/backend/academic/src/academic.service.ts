@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'crypto';
-import { Repository } from 'typeorm';
-import { AcademicClass, Assignment, Enrollment, Resource, Rubric, Submission, Team, TeamMember } from './entities';
+import { In, Repository } from 'typeorm';
+import { AcademicClass, Assignment, AssignmentResource, Enrollment, Resource, Rubric, Submission, Team, TeamMember } from './entities';
 import { CreateAssignmentDto, CreateClassDto, CreateSubmissionDto, CreateTeamDto, FeedbackDto, GradeSubmissionDto, JoinClassDto, JoinTeamDto, NotifyUploadDto, RubricDto, UpdateAssignmentDto, UpdateClassDto } from './dto';
 import { AsyncEvaluationClient, EvaluationClient, EvaluationRequest } from './ai-client';
 import { AcademicStorageService } from './storage';
@@ -11,12 +11,14 @@ import { createHash } from 'node:crypto';
 import AdmZip from 'adm-zip';
 import { extname } from 'node:path';
 import { logger } from './logging';
+import { Pool } from 'pg';
 
 const EVALUATION_SOURCE_EXTENSIONS = new Set(['.py', '.js', '.jsx', '.ts', '.tsx', '.java', '.c', '.h', '.cpp', '.hpp', '.go', '.rb', '.php', '.cs', '.html', '.css', '.sql', '.txt']);
 const MAX_EVALUATION_SOURCE_BYTES = 80_000;
 
 @Injectable()
 export class AcademicService {
+  private readonly authPool = process.env.AUTH_DATABASE_URL ? new Pool({ connectionString: process.env.AUTH_DATABASE_URL }) : null;
   constructor(
     @InjectRepository(AcademicClass) private readonly classes: Repository<AcademicClass>,
     @InjectRepository(Enrollment) private readonly enrollments: Repository<Enrollment>,
@@ -26,6 +28,7 @@ export class AcademicService {
     @InjectRepository(Rubric) private readonly rubrics: Repository<Rubric>,
     @InjectRepository(Resource) private readonly resources: Repository<Resource>,
     @InjectRepository(Submission) private readonly submissions: Repository<Submission>,
+    @InjectRepository(AssignmentResource) private readonly assignmentResources: Repository<AssignmentResource>,
     @Inject('EvaluationClient') private readonly evaluationClient: EvaluationClient,
     @Optional() private readonly storage?: AcademicStorageService,
   ) {}
@@ -44,7 +47,7 @@ export class AcademicService {
     const enrollments = await this.enrollments.findBy({ userId, status: 'active' });
     const own = await this.classes.findBy({ ownerId: userId });
     const ids = new Set([...enrollments.map(x => x.classId), ...own.map(x => x.id)]);
-    return (await this.classes.find()).filter(x => ids.has(x.id)).map(x => this.classView(x, enrollments.find(e => e.classId === x.id)?.role ?? (x.ownerId === userId ? 'teacher' : undefined)));
+    return Promise.all((await this.classes.find()).filter(x => ids.has(x.id)).map(x => this.classView(x, enrollments.find(e => e.classId === x.id)?.role ?? (x.ownerId === userId ? 'teacher' : undefined))));
   }
 
   async enroll(classId: string, userId: string) {
@@ -77,6 +80,7 @@ export class AcademicService {
     await this.requireInstructor(input.classId, actorId);
     const entity = await this.assignments.save(this.assignments.create({ ...input, title: input.title ?? 'Untitled assignment', instruction: input.instruction ?? 'Add instructions before publishing.', maxScore: input.maxScore ?? 100, startAt: input.startAt ? new Date(input.startAt) : undefined, dueAt: input.dueAt ? new Date(input.dueAt) : undefined, aiEvaluationEnabled: input.aiEvaluationEnabled ?? false, allowLate: input.allowLate ?? false, submissionType: input.submissionType ?? 'INDIVIDUAL', allowedSubmissionMethod: input.allowedSubmissionMethod ?? 'ANY', isPublic: input.isPublic ?? false }));
     if (input.rubrics?.length) await this.replaceRubrics(entity.id, input.rubrics);
+    if (input.resources) await this.replaceAssignmentResources(entity.id, input.resources.map((resource) => resource.resourceId));
     logger.info('academic.assignment.created', 'Assignment created');
     return entity;
   }
@@ -94,10 +98,24 @@ export class AcademicService {
   async deleteClass(id: string, actorId: string) {
     const entity = await this.classes.findOneBy({ id });
     if (!entity) throw new NotFoundException('Class not found');
-    if (entity.ownerId !== actorId) throw new ForbiddenException('Owner access required');
+    // JWT subject values and database identifiers can arrive with different
+    // primitive types (for example, numeric `1` versus string `'1'`).
+    // Ownership is an identity comparison, so normalize both sides before
+    // enforcing the owner-only delete rule.
+    if (String(entity.ownerId) !== String(actorId)) throw new ForbiddenException('Owner access required');
     await this.classes.remove(entity);
     logger.info('academic.class.deleted', 'Class deleted');
     return { message: 'Class deleted successfully' };
+  }
+
+  async leaveClass(classId: string, actorId: string) {
+    const cls = await this.classes.findOneBy({ id: classId });
+    if (!cls) throw new NotFoundException('Class not found');
+    if (String(cls.ownerId) === String(actorId)) throw new ForbiddenException('Class owners cannot leave their own class');
+    const enrollment = await this.enrollments.findOneBy({ classId, userId: String(actorId), status: 'active' });
+    if (!enrollment) throw new NotFoundException('You are not enrolled in this class');
+    await this.enrollments.remove(enrollment);
+    return { message: 'Left class successfully' };
   }
 
   async joinClass(input: JoinClassDto, userId: string) {
@@ -109,18 +127,88 @@ export class AcademicService {
     logger.info('academic.enrollment.created', 'Class enrollment created');
     return enrollment;
   }
-  async listStudents(classId: string, actorId: string) { await this.requireMember(classId, actorId); return this.enrollments.findBy({ classId, status: 'active' }); }
+  async listStudents(classId: string, actorId: string) {
+    await this.requireMember(classId, actorId);
+    const enrollments = await this.enrollments.findBy({ classId, status: 'active', role: 'student' });
+    if (!this.authPool || enrollments.length === 0) return enrollments;
+    const ids = enrollments.map((enrollment) => enrollment.userId);
+    const profiles = await this.authPool.query(
+      'SELECT id::text AS id, "firstName" AS "firstName", "lastName" AS "lastName", email, "profilePictureUrl" AS "profilePictureUrl" FROM users WHERE id::text = ANY($1)',
+      [ids],
+    );
+    const byId = new Map(profiles.rows.map((profile: Record<string, unknown>) => [String(profile.id), profile]));
+    return enrollments.map((enrollment) => ({ ...enrollment, ...(byId.get(String(enrollment.userId)) ?? {}) }));
+  }
   async listTeams(classId: string, actorId: string) { await this.requireMember(classId, actorId); return this.teams.findBy({ classId }); }
   async getTeam(id: string, actorId: string) { const team = await this.teams.findOneBy({ id }); if (!team) throw new NotFoundException('Team not found'); await this.requireMember(team.classId, actorId); const members = await this.members.findBy({ teamId: id }); return { ...team, members }; }
   async joinTeam(input: JoinTeamDto, userId: string) { const team = await this.teams.findOneBy({ joinCode: input.joinCode.toUpperCase() }); if (!team) throw new NotFoundException('Team not found'); await this.requireMember(team.classId, userId); const existing = await this.members.findOneBy({ teamId: team.id, userId }); if (existing) return existing; if (await this.members.countBy({ teamId: team.id }) >= team.maxMembers) throw new ConflictException('Team is full'); return this.members.save(this.members.create({ teamId: team.id, userId })); }
   async removeTeamMember(teamId: string, memberId: string, actorId: string) { const team = await this.teams.findOneBy({ id: teamId }); if (!team) throw new NotFoundException('Team not found'); if (team.leaderId !== actorId) throw new ForbiddenException('Only the team leader can remove members'); const member = await this.members.findOneBy({ teamId, userId: memberId }); if (!member) throw new NotFoundException('Team member not found'); await this.members.remove(member); return { message: 'Team member removed successfully' }; }
-  async deleteTeam(teamId: string, actorId: string) { const team = await this.teams.findOneBy({ id: teamId }); if (!team) throw new NotFoundException('Team not found'); if (team.leaderId !== actorId) throw new ForbiddenException('Only the team leader can delete the team'); await this.teams.remove(team); return { message: 'Team deleted successfully' }; }
+  async leaveTeam(teamId: string, actorId: string) {
+    const team = await this.teams.findOneBy({ id: teamId });
+    if (!team) throw new NotFoundException('Team not found');
+
+    const member = await this.members.findOneBy({ teamId, userId: actorId });
+    if (!member) throw new NotFoundException('You are not a member of this team');
+    await this.members.remove(member);
+
+    // A leader cannot leave a team with an orphaned leader reference. Promote
+    // the next member, or remove an empty team entirely.
+    if (team.leaderId === actorId) {
+      const replacement = await this.members.findOneBy({ teamId });
+      if (replacement) {
+        team.leaderId = replacement.userId;
+        await this.teams.save(team);
+      } else {
+        await this.teams.remove(team);
+      }
+    }
+
+    return { message: 'Left team successfully' };
+  }
+  async deleteTeam(teamId: string, actorId: string) {
+    const team = await this.teams.findOneBy({ id: teamId });
+    if (!team) throw new NotFoundException('Team not found');
+
+    // Teams are managed from the teacher class workspace, while preserving
+    // the existing team-leader permission for callers using that workflow.
+    if (team.leaderId !== actorId) await this.requireInstructor(team.classId, actorId);
+
+    // Remove membership rows first so the team can be deleted safely when
+    // the database enforces the team_members foreign key.
+    await this.members.delete({ teamId });
+    await this.teams.remove(team);
+    return { message: 'Team deleted successfully' };
+  }
 
   async listAssignments(classId: string, actorId: string, session?: number) { await this.requireMember(classId, actorId); const rows = await this.assignments.find({ where: session === undefined ? { classId } : { classId, session }, order: { dueAt: 'ASC' } }); return rows.map(x => this.assignmentView(x)); }
-  async assignmentTracking(id: string, actorId: string) { const assignment = await this.assignments.findOneBy({ id }); if (!assignment) throw new NotFoundException('Assignment not found'); await this.requireInstructor(assignment.classId, actorId); return (await this.submissions.findBy({ assignmentId: id })).map(s => ({ submissionId: s.id, userId: Number(s.userId), studentId: Number(s.userId), name: `Student ${s.userId}`, status: s.status, score: s.score, feedback: s.feedback })); }
+  async assignmentTracking(id: string, actorId: string) {
+    const assignment = await this.assignments.findOneBy({ id });
+    if (!assignment) throw new NotFoundException('Assignment not found');
+    await this.requireInstructor(assignment.classId, actorId);
+    const submissions = await this.submissions.findBy({ assignmentId: id });
+    const profiles = this.authPool && submissions.length
+      ? (await this.authPool.query('SELECT id::text AS id, "firstName" AS "firstName", "lastName" AS "lastName" FROM users WHERE id::text = ANY($1)', [submissions.map((s) => s.userId)])).rows
+      : [];
+    const byId = new Map(profiles.map((profile: Record<string, unknown>) => [String(profile.id), profile]));
+    return submissions.map((s) => {
+      const profile = byId.get(String(s.userId));
+      return { submissionId: s.id, userId: Number(s.userId), studentId: Number(s.userId), name: profile ? `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim() : `Student ${s.userId}`, status: s.status, score: s.score, feedback: s.feedback };
+    });
+  }
   async assignmentStats(id: string, actorId: string) { const rows = await this.assignmentTracking(id, actorId); const scored = rows.filter(row => row.score !== null && row.score !== undefined); return { total: rows.length, submitted: rows.filter(row => row.status === 'SUBMITTED' || row.status === 'GRADED').length, graded: rows.filter(row => row.status === 'GRADED').length, averageScore: scored.length ? scored.reduce((sum, row) => sum + Number(row.score), 0) / scored.length : 0 }; }
-  async getAssignment(id: string, actorId: string) { const assignment = await this.assignments.findOneBy({ id }); if (!assignment) throw new NotFoundException('Assignment not found'); await this.requireMember(assignment.classId, actorId); const rubrics = await this.rubrics.findBy({ assignmentId: id }); const resources = await this.resources.findBy({ ownerId: actorId }); return { ...this.assignmentView(assignment), rubrics, resources }; }
-  async updateAssignment(id: string, input: UpdateAssignmentDto, actorId: string) { const assignment = await this.assignments.findOneBy({ id }); if (!assignment) throw new NotFoundException('Assignment not found'); await this.requireInstructor(assignment.classId, actorId); const { rubrics, ...data } = input; Object.assign(assignment, { ...data, startAt: data.startAt ? new Date(data.startAt) : assignment.startAt, dueAt: data.dueAt ? new Date(data.dueAt) : assignment.dueAt }); const saved = await this.assignments.save(assignment); if (rubrics) await this.replaceRubrics(id, rubrics); return this.getAssignment(id, actorId); }
+  async getAssignment(id: string, actorId: string) {
+    const assignment = await this.assignments.findOneBy({ id });
+    if (!assignment) throw new NotFoundException('Assignment not found');
+    await this.requireMember(assignment.classId, actorId);
+    const [rubrics, resourceLinks] = await Promise.all([
+      this.rubrics.findBy({ assignmentId: id }),
+      this.assignmentResources.findBy({ assignmentId: id }),
+    ]);
+    const resourceIds = resourceLinks.map((link) => link.resourceId);
+    const resources = resourceIds.length ? await this.resources.findBy({ id: In(resourceIds) }) : [];
+    return { ...this.assignmentView(assignment), rubrics, resources };
+  }
+  async updateAssignment(id: string, input: UpdateAssignmentDto, actorId: string) { const assignment = await this.assignments.findOneBy({ id }); if (!assignment) throw new NotFoundException('Assignment not found'); await this.requireInstructor(assignment.classId, actorId); const { rubrics, resources, ...data } = input; Object.assign(assignment, { ...data, startAt: data.startAt ? new Date(data.startAt) : assignment.startAt, dueAt: data.dueAt ? new Date(data.dueAt) : assignment.dueAt }); await this.assignments.save(assignment); if (rubrics) await this.replaceRubrics(id, rubrics); if (resources) await this.replaceAssignmentResources(id, resources.map((resource) => resource.resourceId)); return this.getAssignment(id, actorId); }
   async publishAssignment(id: string, actorId: string) {
     const assignment = await this.assignments.findOneBy({ id });
     if (!assignment) throw new NotFoundException('Assignment not found');
@@ -135,6 +223,14 @@ export class AcademicService {
   }
   async deleteAssignment(id: string, actorId: string) { const assignment = await this.assignments.findOneBy({ id }); if (!assignment) throw new NotFoundException('Assignment not found'); await this.requireInstructor(assignment.classId, actorId); await this.assignments.remove(assignment); return { message: 'Assignment deleted successfully' }; }
   async replaceRubrics(assignmentId: string, input: RubricDto[]) { await this.rubrics.delete({ assignmentId }); return this.rubrics.save(input.map(x => this.rubrics.create({ assignmentId, definition: x.definition ?? x.criterion ?? '', criterion: x.criterion, totalScore: x.totalScore }))); }
+  async replaceAssignmentResources(assignmentId: string, resourceIds: string[]) {
+    await this.assignmentResources.delete({ assignmentId });
+    const uniqueIds = [...new Set(resourceIds)];
+    if (!uniqueIds.length) return [];
+    const resources = await this.resources.findBy({ id: In(uniqueIds) });
+    if (resources.length !== uniqueIds.length) throw new NotFoundException('One or more assignment resources were not found');
+    return this.assignmentResources.save(uniqueIds.map((resourceId) => this.assignmentResources.create({ assignmentId, resourceId })));
+  }
 
   async saveDraft(assignmentId: string, input: CreateSubmissionDto, userId: string) { return this.saveSubmission(assignmentId, input, userId, 'DRAFT'); }
   async submitAssignment(assignmentId: string, input: CreateSubmissionDto, userId: string) { return this.saveSubmission(assignmentId, input, userId, 'SUBMITTED'); }
@@ -420,9 +516,20 @@ export class AcademicService {
     if (cls.ownerId !== userId && enrollment?.role !== 'teacher') throw new ForbiddenException('Instructor access required');
   }
   private async requireMember(classId: string, userId: string) { const actorId = String(userId); const cls = await this.classes.findOneBy({ id: classId }); if (!cls) throw new NotFoundException('Class not found'); if (String(cls.ownerId) === actorId) return; const enrollment = await this.enrollments.findOneBy({ classId, userId: actorId, status: 'active' }); if (!enrollment) throw new ForbiddenException('Class membership required'); }
-  private async requireMemberByResource(resource: Resource, userId: string) { if (resource.ownerId === userId) return; const submissions = await this.submissions.findBy({ resourceId: resource.id }); if (!submissions.some(s => s.userId === userId)) throw new ForbiddenException('Resource access denied'); }
+  private async requireMemberByResource(resource: Resource, userId: string) {
+    if (resource.ownerId === userId) return;
+    const submissions = await this.submissions.findBy({ resourceId: resource.id });
+    if (submissions.some((submission) => submission.userId === userId)) return;
+    const assignmentResource = await this.assignmentResources.findOneBy({ resourceId: resource.id });
+    if (assignmentResource) return this.requireMember(assignmentResource.assignmentId, userId);
+    throw new ForbiddenException('Resource access denied');
+  }
   private assignmentView(x: Assignment) { return { ...x, dueDate: x.dueAt, startDate: x.startAt, aiEvaluationEnable: x.aiEvaluationEnabled }; }
-  private classView(entity: AcademicClass, role?: string) { return { id: entity.id, name: entity.name, description: entity.description, ownerId: entity.ownerId, joinCode: entity.joinCode, role: role === 'teacher' ? 'Teacher' : role === 'student' ? 'Student' : role }; }
+  private async classView(entity: AcademicClass, role?: string) {
+    const memberCount = await this.enrollments.countBy({ classId: entity.id, status: 'active' });
+    const ownerRows = this.authPool ? (await this.authPool.query('SELECT id::text AS id, "firstName" AS "firstName", "lastName" AS "lastName", email FROM users WHERE id::text = $1', [entity.ownerId])).rows : [];
+    return { id: entity.id, name: entity.name, description: entity.description, coverImageUrl: entity.coverImageUrl, ownerId: entity.ownerId, owner: ownerRows[0], joinCode: entity.joinCode, memberCount, role: role === 'teacher' ? 'Teacher' : role === 'student' ? 'Student' : role };
+  }
 }
 
 export { AsyncEvaluationClient };

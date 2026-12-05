@@ -31,7 +31,6 @@ import StudentGeneralTab from "@/pages/classes/tabs/StudentGeneralTab";
 import StudentAssignmentTab from "@/pages/classes/tabs/StudentAssignmentTab";
 import UserProfilePage from '@/pages/dashboard/ProfilePage';
 import classService from '@/services/classService';
-import { UserRole } from '@/types/enums';
 import { routes } from '@/lib/routes';
 
 /**
@@ -47,7 +46,7 @@ const RoleAwareClassTab: React.FC<{ tab: 'general' | 'assignment' }> = ({ tab })
     let cancelled = false;
     classService.getMyClasses()
       .then((classes) => {
-        const currentClass = classes.find((item) => item.id === classId);
+        const currentClass = classes.find((item) => String(item.id) === String(classId));
         if (!cancelled) setRole(currentClass?.role);
       })
       .catch(() => {
@@ -57,7 +56,7 @@ const RoleAwareClassTab: React.FC<{ tab: 'general' | 'assignment' }> = ({ tab })
   }, [classId]);
 
   if (!classId || !role) return null;
-  const isTeacher = role === UserRole.Teacher || role === UserRole.TeacherAssistant;
+  const isTeacher = ['teacher', 'teacherassistant'].includes(String(role).toLowerCase());
 
   if (tab === 'general') {
     return isTeacher
@@ -82,8 +81,8 @@ const TeacherOnlyClassTab: React.FC<{ tab: 'students' | 'teams' }> = ({ tab }) =
     if (!classId) return;
     let cancelled = false;
     classService.getMyClasses().then((classes) => {
-      const role = classes.find((item) => item.id === classId)?.role;
-      if (!cancelled) setIsTeacher(role === UserRole.Teacher || role === UserRole.TeacherAssistant);
+      const role = classes.find((item) => String(item.id) === String(classId))?.role;
+      if (!cancelled) setIsTeacher(['teacher', 'teacherassistant'].includes(String(role ?? '').toLowerCase()));
     }).catch(() => {
       if (!cancelled) setIsTeacher(false);
     });
@@ -100,17 +99,31 @@ const CanonicalCreateAssignment: React.FC = () => {
   return classId ? <CreateAssignmentPage classId={classId} /> : null;
 };
 
+const TeacherClassRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { classId } = useParams<{ classId: string }>();
+  const [allowed, setAllowed] = useState<boolean>();
+  useEffect(() => {
+    if (!classId) return;
+    classService.getMyClasses().then((classes) => {
+      const role = classes.find((item) => String(item.id) === String(classId))?.role;
+      setAllowed(['teacher', 'teacherassistant'].includes(String(role ?? '').toLowerCase()));
+    }).catch(() => setAllowed(false));
+  }, [classId]);
+  if (allowed === undefined) return null;
+  return allowed ? <>{children}</> : <Navigate to={classId ? routes.classAssignments(classId) : routes.dashboard} replace />;
+};
+
 const CanonicalAssignmentDetail: React.FC = () => {
   const { classId, assignmentId } = useParams<{ classId: string; assignmentId: string }>();
   const [role, setRole] = useState<string>();
   useEffect(() => {
     if (!classId) return;
     classService.getMyClasses().then((classes) => {
-      setRole(classes.find((item) => item.id === classId)?.role);
+      setRole(classes.find((item) => String(item.id) === String(classId))?.role);
     }).catch(() => setRole(undefined));
   }, [classId]);
   if (!classId || !assignmentId || !role) return null;
-  return role === UserRole.Teacher || role === UserRole.TeacherAssistant
+  return ['teacher', 'teacherassistant'].includes(String(role).toLowerCase())
     ? <TeacherAssignmentDetail />
     : <StudentAssignmentDetail />;
 };
@@ -132,6 +145,7 @@ const AppRoutes: React.FC = () => {
       {/* Protected pages - require authentication */}
       <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
       <Route path="/classes/new" element={<ProtectedRoute><CreateClass /></ProtectedRoute>} />
+      <Route path="/classes/:classId/edit" element={<ProtectedRoute><CreateClass /></ProtectedRoute>} />
 
       {/* Canonical URL-driven class resources */}
       <Route path="/classes/:classId" element={<ProtectedRoute><ClassDashboard /></ProtectedRoute>}>
@@ -142,11 +156,11 @@ const AppRoutes: React.FC = () => {
         <Route path="teams" element={<TeacherOnlyClassTab tab="teams" />} />
         <Route path="grades" element={<Navigate to="../assignments" replace />} />
       </Route>
-      <Route path="/classes/:classId/assignments/new" element={<ProtectedRoute><CanonicalCreateAssignment /></ProtectedRoute>} />
+      <Route path="/classes/:classId/assignments/new" element={<ProtectedRoute><TeacherClassRoute><CanonicalCreateAssignment /></TeacherClassRoute></ProtectedRoute>} />
       <Route path="/classes/:classId/assignments/:assignmentId" element={<ProtectedRoute><CanonicalAssignmentDetail /></ProtectedRoute>} />
-      <Route path="/classes/:classId/assignments/:assignmentId/edit" element={<ProtectedRoute><EditAssignmentPage mode="edit" /></ProtectedRoute>} />
-      <Route path="/classes/:classId/assignments/:assignmentId/grade" element={<ProtectedRoute><EditAssignmentPage mode="grade" /></ProtectedRoute>} />
-      <Route path="/classes/:classId/assignments/:assignmentId/submissions" element={<ProtectedRoute><EditAssignmentPage mode="grade" /></ProtectedRoute>} />
+      <Route path="/classes/:classId/assignments/:assignmentId/edit" element={<ProtectedRoute><TeacherClassRoute><EditAssignmentPage mode="edit" /></TeacherClassRoute></ProtectedRoute>} />
+      <Route path="/classes/:classId/assignments/:assignmentId/grade" element={<ProtectedRoute><TeacherClassRoute><EditAssignmentPage mode="grade" /></TeacherClassRoute></ProtectedRoute>} />
+      <Route path="/classes/:classId/assignments/:assignmentId/submissions" element={<ProtectedRoute><TeacherClassRoute><EditAssignmentPage mode="grade" /></TeacherClassRoute></ProtectedRoute>} />
 
       <Route path="/profile" element={<ProtectedRoute><UserProfilePage /></ProtectedRoute>} />
       <Route path="/creditPurchase" element={<ProtectedRoute><CreditPurchasePage /></ProtectedRoute>} />

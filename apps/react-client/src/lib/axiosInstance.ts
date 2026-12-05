@@ -25,6 +25,20 @@ axiosInstance.interceptors.request.use(
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
+
+        // API responses are frequently served with an ETag by the gateway.
+        // Browsers then revalidate with `If-None-Match` and expose the 304 as
+        // an Axios error without the cached JSON body. That leaves route-level
+        // lookups (for example class role resolution) empty and can render a
+        // blank page. API GETs must always receive a fresh JSON response.
+        if ((config.method ?? 'get').toLowerCase() === 'get') {
+            config.params = {
+                ...(config.params ?? {}),
+                _cacheBust: Date.now(),
+            };
+            config.headers['Cache-Control'] = 'no-store';
+            config.headers.Pragma = 'no-cache';
+        }
         return config;
     },
     (error: AxiosError) => Promise.reject(error)

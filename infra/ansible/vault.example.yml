@@ -1,0 +1,102 @@
+---
+# Copy outside the repository, fill in quoted values, then encrypt with ansible-vault.
+
+# PostgreSQL dev password. Reuse the current password if the login already exists.
+domrov_db_password: ""
+
+# Ansible derives CLIENT_HOST, ADMIN_HOST, API_HOST, AUTH_CORS_ORIGIN, ADMIN_CORS_ORIGIN,
+# API_BASE_URL, and GRAFANA_ROOT_URL from these hostnames.
+domrov_app_host: "domrov.me"
+domrov_admin_host: "admin.domrov.me"
+domrov_api_host: "api.domrov.me"
+domrov_grafana_host: "grafana.domrov.me"
+# Use origin-ca with the Cloudflare pair in infra/certificates/.
+# Use letsencrypt for Certbot-issued HTTPS.
+domrov_tls_mode: "origin-ca"
+domrov_certbot_email: ""
+
+# Required only for private Docker Hub images.
+domrov_dockerhub_user: ""
+domrov_dockerhub_token: ""
+
+# The playbook sets GATEWAY_PORT=8088, RECEIPTS_DIR=/var/lib/domrov/payment-files,
+# OTEL_SDK_DISABLED=false, and COMPOSE_PROJECT_NAME=domrov-prod.
+# It fills in missing USER_DATABASE_URL, ACADEMIC_DATABASE_URL,
+# PAYMENT_DATABASE_URL, EVALUATION_DATABASE_URL, and EXECUTION_DATABASE_URL
+# using the Terraform private IP with certificate verification.
+
+domrov_env:
+  # Docker registry and five published CI image tags.
+  DOCKER_REGISTRY: "docker.io/phyvathanak"
+  USER_IMAGE_TAG: ""
+  ACADEMIC_IMAGE_TAG: ""
+  PAYMENT_IMAGE_TAG: ""
+  EVALUATION_IMAGE_TAG: ""
+  CODE_EXECUTION_IMAGE_TAG: ""
+
+  # JWT authentication and internal service access.
+  JWT_ACCESS_SECRET: ""
+  JWT_REFRESH_SECRET: ""
+  SERVICE_AUTH_TOKEN: ""
+  JWT_ACCESS_EXPIRES_IN: "1d"
+  JWT_REFRESH_EXPIRES_IN: "1d"
+
+  # RabbitMQ. Use the same password in both fields. URL-encode it in RABBITMQ_URL.
+  RABBITMQ_DEFAULT_USER: "domrov"
+  RABBITMQ_DEFAULT_PASS: ""
+  RABBITMQ_URL: "amqp://domrov:REPLACE_WITH_RABBITMQ_PASSWORD@rabbitmq:5672/%2f"
+  # RABBITMQ_EVENTS_EXCHANGE: "domrov.events"
+  # RABBITMQ_COMMANDS_EXCHANGE: "domrov.commands"
+
+  # Grafana admin login. Set a separate password from the web login above.
+  GRAFANA_ADMIN_USER: "admin"
+  GRAFANA_ADMIN_PASSWORD: ""
+
+  # Google and GitHub OAuth. Supply both credentials for each provider you use.
+  GOOGLE_CLIENT_ID: ""
+  GOOGLE_CLIENT_SECRET: ""
+  GOOGLE_CALLBACK_URL: "https://api.domrov.me/auth/google/callback"
+  GITHUB_CLIENT_ID: ""
+  GITHUB_CLIENT_SECRET: ""
+  GITHUB_CALLBACK_URL: "https://api.domrov.me/auth/github/callback"
+
+  # SMTP. Port 465 uses implicit TLS in the User service.
+  SMTP_HOST: "smtp.gmail.com"
+  SMTP_PORT: "465"
+  SMTP_USER: ""
+  SMTP_PASSWORD: ""
+  SMTP_FROM: ""
+  SMTP_REQUIRED: "false"
+
+  # Bakong KHQR. Switch to live in the encrypted Vault for real payments.
+  BAKONG_MODE: "mock"
+  BAKONG_API_URL: "https://api-bakong.nbc.gov.kh/v1"
+  BAKONG_TOKEN: ""
+  BAKONG_ACCOUNT_TYPE: "individual"
+  BAKONG_BANK_ACCOUNT: ""
+  BAKONG_MERCHANT_ID: ""
+  BAKONG_ACQUIRING_BANK: ""
+  MERCHANT_NAME: "DOMROV"
+  MERCHANT_CITY: "Phnom Penh"
+  PHONE_NUMBER: ""
+  # BAKONG_MOCK_STATUS: "UNPAID"
+
+  # AI evaluation.
+  OLLAMA_BASE_URL: "http://host.docker.internal:11434"
+  OLLAMA_MODEL: "qwen2.5:7b-instruct"
+  # OLLAMA_TIMEOUT_MS: "120000"
+  # EVALUATION_PAYMENT_MODE: "disabled"
+  # EVALUATION_CREDIT_COST: "1"
+  # FREE_EVALUATIONS_PER_MONTH: "10"
+
+  # Optional exporter connection override. Ansible creates a dedicated login by default.
+  POSTGRES_EXPORTER_DSN: ""
+  # Format: postgresql://monitor:password@private-db-ip:5432/postgres?sslmode=verify-full&sslrootcert=/run/domrov/database-ca.crt
+
+  # Optional logging overrides.
+  # LOG_LEVEL: "info"
+  # USER_LOG_LEVEL: "info"
+  # ACADEMIC_LOG_LEVEL: "info"
+  # PAYMENT_LOG_LEVEL: "info"
+  # EVALUATION_LOG_LEVEL: "info"
+  # CODE_EXECUTION_LOG_LEVEL: "info"

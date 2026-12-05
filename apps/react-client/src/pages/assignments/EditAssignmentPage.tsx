@@ -37,7 +37,7 @@ export default function EditAssignmentPage({ mode }: { mode?: "edit" | "grade" |
       <MainNavigation activeId="classes" />
       <ClassSidebar 
         classId={classId} 
-        allowedTabs={["general", "assignment", "students"]}
+        allowedTabs={["general", "assignment", "students", "teams"]}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
