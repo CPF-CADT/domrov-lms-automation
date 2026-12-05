@@ -5,18 +5,13 @@ import { STORAGE_KEYS, storage } from "@/lib/Storage";
 import userService from "@/services/userService";
 import walletService from "@/services/WalletApi";
 
-const transactions = [
-  { id: 19,  amount: 2712.72, reason: "AI Usage",    balanceBefore: 18293.79, balanceAfter: 15581.02, date: "3/8/2026" },
-  { id: 180, amount: 2876.26, reason: "Refund",       balanceBefore: 23349.7,  balanceAfter: 21073.44, date: "3/8/2026" },
-  { id: 209, amount: 2032.06, reason: "Adjustment",   balanceBefore: 15780.33, balanceAfter: 17812.39, date: "3/8/2026" },
-  { id: 208, amount: 945.4,   reason: "AI Usage",     balanceBefore: 16725.73, balanceAfter: 15780.33, date: "3/7/2026" },
-  { id: 110, amount: 1790.43, reason: "Refund",       balanceBefore: 6923.8,   balanceAfter: 5133.37,  date: "3/7/2026" },
-  { id: 142, amount: 268.14,  reason: "AI Usage",     balanceBefore: 23601,    balanceAfter: 23332.86, date: "3/7/2026" },
-  { id: 160, amount: 4176.79, reason: "Refund",       balanceBefore: 31923.2,  balanceAfter: 27746.41, date: "3/7/2026" },
-  { id: 146, amount: 2403.29, reason: "Payment",      balanceBefore: 25289.79, balanceAfter: 29693.08, date: "3/7/2026" },
-  { id: 135, amount: 4188.76, reason: "AI Usage",     balanceBefore: 18423.64, balanceAfter: 14234.88, date: "3/7/2026" },
-  { id: 154, amount: 3584.12, reason: "AI Usage",     balanceBefore: 4377.33,  balanceAfter: 793.21,   date: "3/7/2026" },
-];
+type ProfileTransaction = {
+  id: string;
+  amount: number;
+  type: string;
+  reason: string;
+  createdAt?: string | Date;
+};
 
 type ReasonKey = "AI Usage" | "Refund" | "Adjustment" | "Payment";
 const reasonColors: Record<ReasonKey, { bg: string; color: string; border: string }> = {
@@ -106,18 +101,27 @@ export default function UserProfile() {
   const [imgError,      setImgError]      = useState<boolean>(false);
   const [availableCredits, setAvailableCredits] = useState(0);
   const [reservedCredits, setReservedCredits] = useState(0);
+  const [walletTransactions, setWalletTransactions] = useState<ProfileTransaction[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
-    walletService.getWalletBalance().then((balance) => {
+    Promise.all([walletService.getWalletBalance(), walletService.getTransactionHistory(1, 50)]).then(([balance, history]) => {
       if (!active) return;
       setAvailableCredits(Number(balance.availableCredits ?? balance.credits ?? 0));
       setReservedCredits(Number(balance.reservedCredits ?? 0));
+      setWalletTransactions(history.transactions.map((transaction) => ({
+        id: String(transaction.id),
+        amount: Number(transaction.amount ?? 0),
+        type: String(transaction.type ?? "transaction"),
+        reason: String(transaction.reason ?? transaction.type ?? "Transaction"),
+        createdAt: transaction.createdAt,
+      })));
     }).catch(() => {
       if (!active) return;
       setAvailableCredits(0);
       setReservedCredits(0);
+      setWalletTransactions([]);
     });
     return () => { active = false; };
   }, []);
@@ -382,7 +386,7 @@ export default function UserProfile() {
             <div style={{ padding: "18px 24px", borderBottom: "1px solid #f0f0f0", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
               <div>
                 <div style={{ fontSize: "14px", fontWeight: "700", color: "#111" }}>Recent Transactions</div>
-                <div style={{ fontSize: "11px", color: "#bbb", marginTop: "2px" }}>{transactions.length} records</div>
+                <div style={{ fontSize: "11px", color: "#bbb", marginTop: "2px" }}>{walletTransactions.length} records</div>
               </div>
               <div style={{ display: "flex", gap: "5px", flexWrap: "wrap" }}>
                 {(Object.keys(reasonColors) as ReasonKey[]).map(r => {
@@ -398,27 +402,29 @@ export default function UserProfile() {
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr style={{ background: "#fafafa" }}>
-                  {["ID","Amount","Reason","Balance Before","Balance After","Date"].map(h => (
+                  {["ID","Amount","Type","Reason","Date"].map(h => (
                     <th key={h} style={{ padding: "11px 22px", textAlign: "left", fontSize: "10px", fontWeight: "700", color: "#aaa", textTransform: "uppercase", letterSpacing: "0.07em" }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {transactions.map((tx, i) => {
+                {walletTransactions.length === 0 ? (
+                  <tr><td colSpan={5} style={{ padding: "28px 22px", textAlign: "center", color: "#999", fontSize: "13px" }}>No wallet transactions yet.</td></tr>
+                ) : walletTransactions.map((tx, i) => {
                   const rc = (reasonColors as Record<string, { bg: string; color: string; border: string }>)[tx.reason]
                     || { bg: "#f5f5f5", color: "#555", border: "#e5e5e5" };
+                  const isCredit = ["credit", "refund", "purchase"].includes(tx.type.toLowerCase());
                   return (
                     <tr key={tx.id} className="tx-row" style={{ borderTop: "1px solid #f0f0f0", background: i % 2 === 0 ? "#fff" : "#fafafa" }}>
                       <td style={{ padding: "13px 22px", fontSize: "12px", fontWeight: "600", color: "#bbb" }}>#{tx.id}</td>
-                      <td style={{ padding: "13px 22px" }}><span style={{ fontSize: "14px", fontWeight: "700", color: "#111" }}>${tx.amount.toLocaleString()}</span></td>
+                      <td style={{ padding: "13px 22px" }}><span style={{ fontSize: "14px", fontWeight: "700", color: isCredit ? "#389e0d" : "#cf1322" }}>{isCredit ? "+" : "-"}{tx.amount.toLocaleString()} credits</span></td>
+                      <td style={{ padding: "13px 22px", fontSize: "12px", color: "#555", textTransform: "capitalize" }}>{tx.type}</td>
                       <td style={{ padding: "13px 22px" }}>
                         <span style={{ display:"inline-flex", alignItems:"center", gap:"4px", padding:"2px 10px", borderRadius:"20px", fontSize:"11px", fontWeight:"600", background: rc.bg, color: rc.color, border:`1px solid ${rc.border}` }}>
                           <span style={{ width:"5px", height:"5px", borderRadius:"50%", background: rc.color, display:"inline-block" }}/>{tx.reason}
                         </span>
                       </td>
-                      <td style={{ padding: "13px 22px", fontSize: "13px", color: "#555", fontWeight: "500" }}>${tx.balanceBefore.toLocaleString()}</td>
-                      <td style={{ padding: "13px 22px", fontSize: "13px", color: "#555", fontWeight: "500" }}>${tx.balanceAfter.toLocaleString()}</td>
-                      <td style={{ padding: "13px 22px", fontSize: "12px", color: "#bbb", fontWeight: "500" }}>{tx.date}</td>
+                      <td style={{ padding: "13px 22px", fontSize: "12px", color: "#bbb", fontWeight: "500" }}>{tx.createdAt ? new Date(tx.createdAt).toLocaleString() : "—"}</td>
                     </tr>
                   );
                 })}
