@@ -4,7 +4,7 @@ import GradeStudentsDetail from "@/pages/assignments/components/GradeStudentsDet
 import ViewAssignmentDetail from "@/pages/assignments/components/ViewAssignmentDetail";
 import ClassSidebar from "@/pages/classes/components/ClassSidebar";
 import MainNavigation from "@/components/navigation/MainNavigation";
-import { useToast } from "@/components/Toast";
+import { useToast } from "@/hooks/useToast";
 import { Toast } from "@/components/Toast";
 import { routes } from "@/lib/routes";
 

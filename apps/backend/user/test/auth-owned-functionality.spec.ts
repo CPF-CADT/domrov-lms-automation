@@ -1,6 +1,5 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { NotificationService } from '../src/notifications/notification.service';
 import { Notification, NotificationStatus, NotificationType } from '../src/entities/notification.entity';
 import { User } from '../src/entities/user.entity';

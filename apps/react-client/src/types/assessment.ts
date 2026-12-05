@@ -25,6 +25,7 @@ export interface ResourceInfoDto {
 }
 
 export interface AssessmentResourceDto {
+  created_at?: string;
   id: number;
   resource: ResourceInfoDto;
 }

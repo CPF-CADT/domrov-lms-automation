@@ -2,7 +2,7 @@
 import { Navigate, Routes, Route, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { AuthProvider } from '@/context/AuthContext';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/authState';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import PublicRoute from '@/components/PublicRoute';
 import Landing from '@/pages/landing/LandingPage';

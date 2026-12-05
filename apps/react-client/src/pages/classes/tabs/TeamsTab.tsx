@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from "react";
+import { errorDetails } from '@/utils/error';
+import { useEffect, useState, useCallback, useRef } from "react";
 import CreateTeamModal from "../components/CreateTeamModal";
 import teamService from "@/services/teamService";
 import { getClassStudents } from "@/services/classService";
@@ -405,7 +406,7 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
 
   // ── Fetch teams ──────────────────────────────────────────────────────────
 
-  const fetchTeams = async () => {
+  const fetchTeams = useCallback(async () => {
     setTeamsLoading(true);
     setTeamsError(null);
     try {
@@ -416,18 +417,18 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
     } finally {
       setTeamsLoading(false);
     }
-  };
+  }, [classIdNum]);
 
   // ── Fetch students ───────────────────────────────────────────────────────
 
-  const fetchStudents = async () => {
+  const fetchStudents = useCallback(async () => {
     setStudentsLoading(true);
     try {
       const raw = await getClassStudents(classId);
       const rows = Array.isArray(raw) ? raw : [];
       // The roster API returns enrollment ids as `id`; team membership needs
       // the actual authenticated user's id.
-      setStudents(rows.map((row: any) => ({
+      setStudents(rows.map((row) => ({
         ...row,
         id: row.userId ?? row.id,
         userId: row.userId ?? row.id,
@@ -437,13 +438,12 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
     } finally {
       setStudentsLoading(false);
     }
-  };
+  }, [classId]);
 
   useEffect(() => {
-    if (!classIdNum) return;
     fetchTeams();
     fetchStudents();
-  }, [classIdNum]);
+  }, [fetchTeams, fetchStudents]);
 
   // ── Drag handlers ────────────────────────────────────────────────────────
 
@@ -484,8 +484,8 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
         });
         return next;
       });
-    } catch (error: any) {
-      alert(error?.response?.data?.message || "Failed to add student to the team.");
+    } catch (error: unknown) {
+      alert(errorDetails(error)?.response?.data?.message || "Failed to add student to the team.");
     } finally {
       dragStudent.current = null;
     }
@@ -495,8 +495,8 @@ export default function TeamsTab({ classId }: TeamsTabProps) {
     try {
       await teamService.removeMember(teamId, studentId);
       await fetchTeams();
-    } catch (error: any) {
-      alert(error?.response?.data?.message || "Failed to remove student from the team.");
+    } catch (error: unknown) {
+      alert(errorDetails(error)?.response?.data?.message || "Failed to remove student from the team.");
     }
   };
 

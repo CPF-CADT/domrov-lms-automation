@@ -18,8 +18,7 @@ async function serviceWith(overrides: Record<string, unknown> = {}) {
     assignmentResources: repository(overrides.assignmentResources as Record<string, unknown>),
   };
   const repoProviders = [[AcademicClass, repos.classes], [Enrollment, repos.enrollments], [Team, repos.teams], [TeamMember, repos.members],
-    [Assignment, repos.assignments], [Rubric, repos.rubrics], [Resource, repos.resources], [Submission, repos.submissions],
-    [AssignmentResource, repos.assignmentResources]]
+    [Assignment, repos.assignments], [Rubric, repos.rubrics], [Resource, repos.resources], [Submission, repos.submissions], [AssignmentResource, repository()]]
     .map(([token, value]) => ({ provide: getRepositoryToken(token), useValue: value }));
   const module = await Test.createTestingModule({ providers: [AcademicService, { provide: 'EvaluationClient', useValue: { requestEvaluation: jest.fn() } }, ...repoProviders] }).compile();
   return { service: module.get(AcademicService), repos };

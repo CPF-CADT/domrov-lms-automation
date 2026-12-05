@@ -40,7 +40,7 @@ export interface AdminAdjustmentTransactionDto {
   balanceBefore: number;
   balanceAfter: number;
   description: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 // Union type for all transactions

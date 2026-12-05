@@ -2,6 +2,8 @@
 import axiosInstance from '@/lib/axiosInstance';
 import type {
   AssessmentListItemDto,
+  AssessmentResourceDto,
+  ResourceInfoDto,
   AssessmentDetailDto,
   CreateDraftResponseDto,
   PublishAssessmentResponseDto,
@@ -40,8 +42,8 @@ export async function getAssessmentDetails(assessmentId: string | number): Promi
   // while the legacy client DTO uses `{ resource: {...} }`. Normalize both
   // shapes here so detail pages never dereference an absent `resource` field.
   if (detail && Array.isArray(detail.resources)) {
-    detail.resources = detail.resources.map((entry: any) => {
-      if (entry?.resource) return entry;
+    detail.resources = detail.resources.map((entry: AssessmentResourceDto | ResourceInfoDto) => {
+      if ('resource' in entry) return entry;
       return {
         id: entry?.id,
         resource: {

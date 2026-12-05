@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/authState";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { STORAGE_KEYS, storage } from "@/lib/Storage";
 import userService from "@/services/userService";
@@ -152,7 +152,7 @@ export default function UserProfile() {
       });
       const updated = response.user;
       storage.setJson(STORAGE_KEYS.user, updated);
-    } catch (_) { /* ignore */ }
+    } catch { /* ignore */ }
     setSaveStatus("success");
     setSaving(false);
     setTimeout(() => { setEditOpen(false); setSaveStatus(null); setAvatarPreview(null); }, 1400);

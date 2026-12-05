@@ -3,7 +3,7 @@ import { CheckCircle, AlertCircle, X } from "lucide-react";
 
 export type ToastType = "success" | "error" | "warning" | "info";
 
-interface ToastProps {
+export interface ToastProps {
   message: string;
   type?: ToastType;
   duration?: number;
@@ -63,22 +63,4 @@ export function Toast({ message, type = "success", duration = 4000, onClose }: T
       </button>
     </div>
   );
-}
-
-export function useToast() {
-  const [toast, setToast] = useState<ToastProps | null>(null);
-
-  const showToast = (message: string, type: ToastType = "success", duration = 4000) => {
-    setToast({ message, type, duration });
-  };
-
-  const hideToast = () => {
-    setToast(null);
-  };
-
-  return {
-    toast,
-    showToast,
-    hideToast,
-  };
 }

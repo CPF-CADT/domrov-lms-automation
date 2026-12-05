@@ -1,3 +1,4 @@
+export interface AdminProfile { id: string; name: string; email: string; role?: string; data?: AdminProfile; }
 // API Client - Handles all HTTP requests with proper authentication
 
 import type { UserDetailDto, AddUserCreditsDto, DeductUserCreditsDto } from '../types/admin-users';
@@ -8,7 +9,7 @@ const API_TIMEOUT = 30000; // 30 seconds
 
 interface ApiOptions {
   headers?: Record<string, string>;
-  params?: Record<string, any>;
+  params?: Record<string, unknown>;
   timeout?: number;
 }
 
@@ -18,7 +19,7 @@ function getAuthToken(): string | null {
 }
 
 // Create URL with query parameters
-function buildUrl(endpoint: string, params?: Record<string, any>): string {
+function buildUrl(endpoint: string, params?: Record<string, unknown>): string {
   const url = new URL(`${API_BASE_URL}${endpoint}`);
 
   if (params) {
@@ -56,7 +57,7 @@ async function fetchWithTimeout(
 async function request<T>(
   endpoint: string,
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE' | 'PUT' = 'GET',
-  body?: any,
+  body?: unknown,
   options: ApiOptions = {}
 ): Promise<T> {
   const url = buildUrl(endpoint, options.params);
@@ -128,7 +129,7 @@ const apiClient = {
         headers: { "Content-Type": "application/json" },
       }),
     logout: () => request<void>("/auth/logout", "POST"),
-    getProfile: () => request<any>("/users/me", "GET"),
+    getProfile: () => request<AdminProfile>("/users/me", "GET"),
   },
   // Dashboard endpoints
   dashboard: {
@@ -145,7 +146,7 @@ const apiClient = {
       request<{
         activities: Array<{
           id: number;
-          type: string;
+          type: 'purchase' | 'user_registration';
           description: string;
           user: string;
           timestamp: string;
@@ -248,11 +249,7 @@ const apiClient = {
       limit?: number,
       status?: string,
       role?: string,
-      _verified?: string,
       search?: string,
-      _joinDateFrom?: string,
-      _joinDateTo?: string,
-      _sortBy?: string,
     ) =>
       request<{
         data: Array<{

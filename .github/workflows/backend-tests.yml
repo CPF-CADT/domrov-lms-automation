@@ -1,6 +1,7 @@
 name: Backend Tests
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'apps/backend/**'
@@ -110,6 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
+      TEST_COMPOSE_PROJECT: domrov-backend-ci
       NODE_ENV: test
       OLLAMA_BASE_URL: http://127.0.0.1:9
       OLLAMA_TIMEOUT_MS: '1000'
@@ -121,39 +123,36 @@ jobs:
       - name: Validate full Compose definition
         run: docker compose config --quiet
       - name: Start disposable databases and broker
-        run: docker compose -p domrov-ci up -d --wait auth-db academic-db payment-db evaluation-db execution-db rabbitmq
+        run: docker compose -p "$TEST_COMPOSE_PROJECT" up -d --wait auth-db academic-db payment-db evaluation-db execution-db rabbitmq
       - name: Import broker topology
         run: |
-          docker compose -p domrov-ci exec -T rabbitmq rabbitmqctl await_startup --timeout 60
-          docker compose -p domrov-ci exec -T rabbitmq rabbitmqctl import_definitions /etc/rabbitmq/definitions.json
+          docker compose -p "$TEST_COMPOSE_PROJECT" exec -T rabbitmq rabbitmqctl await_startup --timeout 60
+          docker compose -p "$TEST_COMPOSE_PROJECT" exec -T rabbitmq rabbitmqctl import_definitions /etc/rabbitmq/definitions.json
           for attempt in {1..20}; do
-            if docker compose -p domrov-ci exec -T rabbitmq rabbitmqctl list_policies | grep -q evaluation-dead-letter; then exit 0; fi
+            if docker compose -p "$TEST_COMPOSE_PROJECT" exec -T rabbitmq rabbitmqctl list_policies | grep -q evaluation-dead-letter; then exit 0; fi
             sleep 1
           done
           exit 1
       - name: Build the five backend services
-        run: docker compose -p domrov-ci build user academic-service payment-service evaluation-service code-execution
+        run: docker compose -p "$TEST_COMPOSE_PROJECT" build user academic-service payment-service evaluation-service code-execution
       - name: Apply backend migrations
         run: |
-          docker compose -p domrov-ci run --rm --no-deps user npm run migration:run
-          docker compose -p domrov-ci run --rm --no-deps academic-service npm run migration:run
-          docker compose -p domrov-ci run --rm --no-deps payment-service npm run migration:run
+          docker compose -p "$TEST_COMPOSE_PROJECT" run --rm --no-deps user npm run migration:run
+          docker compose -p "$TEST_COMPOSE_PROJECT" run --rm --no-deps academic-service npm run migration:run
+          docker compose -p "$TEST_COMPOSE_PROJECT" run --rm --no-deps payment-service npm run migration:run
       - name: Start and wait for backend services
-        run: docker compose -p domrov-ci up -d --wait user academic-service payment-service evaluation-service code-execution
+        run: docker compose -p "$TEST_COMPOSE_PROJECT" up -d --wait user academic-service payment-service evaluation-service code-execution
       - name: Verify migrations and created tables
-        env:
-          TEST_COMPOSE_PROJECT: domrov-ci
         run: node integration-testing/database-integration.mjs
       - name: Run five-service API smoke
         env:
           SMOKE_ALLOW_WRITES: '1'
           SMOKE_JWT_SECRET: local-access-secret
           SMOKE_RABBITMQ_FLOW: '1'
-          TEST_COMPOSE_PROJECT: domrov-ci
         run: node integration-testing/full-stack-smoke.mjs
       - name: Show backend logs on failure
         if: failure()
-        run: docker compose -p domrov-ci logs --tail 100 user academic-service payment-service evaluation-service code-execution
+        run: docker compose -p "$TEST_COMPOSE_PROJECT" logs --tail 100 user academic-service payment-service evaluation-service code-execution
       - name: Tear down disposable full stack
         if: always()
-        run: docker compose -p domrov-ci down --volumes --remove-orphans
+        run: docker compose -p "$TEST_COMPOSE_PROJECT" down --volumes --remove-orphans

@@ -1,5 +1,7 @@
 "use client";
 
+import { errorDetails } from '@/utils/error';
+
 import { CheckCircle, ChevronRight, Info } from "lucide-react";
 import { useState } from "react";
 import submissionService from "@/services/submissionService";
@@ -31,8 +33,6 @@ interface StudentPortalProps {
  */
 export default function StudentPortal({
   status,
-  progress: _progress,
-  progressPercent: _progressPercent,
   submittedAt,
   uploadedFiles,
   onFilesAdded,
@@ -70,9 +70,9 @@ export default function StudentPortal({
 
       // Refresh parent component
       onSubmissionStateChange?.();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Unsubmit error:", err);
-      setError(err.response?.data?.message || err.message || "Failed to unsubmit assignment. Please try again.");
+      setError(errorDetails(err).response?.data?.message || errorDetails(err).message || "Failed to unsubmit assignment. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -95,9 +95,9 @@ export default function StudentPortal({
 
       // Refresh parent component
       onSubmissionStateChange?.();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Submission error:", err);
-      setError(err.response?.data?.message || err.message || "Failed to submit assignment. Please try again.");
+      setError(errorDetails(err).response?.data?.message || errorDetails(err).message || "Failed to submit assignment. Please try again.");
     } finally {
       setIsSubmitting(false);
     }

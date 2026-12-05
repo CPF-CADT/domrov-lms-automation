@@ -442,6 +442,19 @@ To manage local development secrets centrally, follow the [local Infisical setup
 
 For the two-VPS deployment with prebuilt images, see the [production Compose guide](infra/deploy/README.md).
 
+## Contributing
+
+After cloning, run `git config core.hooksPath .githooks` once to enable the commit
+message hook. Commit only as your configured Git user and never add
+Co-authored-by trailers or generated attribution to commits or PRs. When
+squash-merging on GitHub, edit the final message and delete any Co-authored-by
+lines GitHub adds.
+
+The required merge check is `CI Gate`. A repository administrator must run
+`bash scripts/setup-branch-protection.sh` once after the workflow is available
+to enable protection for `main`. This requires an authenticated GitHub CLI
+with repository administration access.
+
 ## Additional Documentation
 
 - [Project Website](https://domrov.app)

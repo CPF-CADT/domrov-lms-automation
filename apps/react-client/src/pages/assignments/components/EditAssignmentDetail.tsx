@@ -1,3 +1,5 @@
+import type { AssessmentDetailDto } from "@/types/assessment";
+import { errorDetails } from '@/utils/error';
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Upload, Link2, FileText, Eye, AlertTriangle, Sparkles, ChevronDown, Info, Trash, ClipboardList, CalendarDays, SlidersHorizontal, BookOpen, UserRound, UsersRound } from "lucide-react";
@@ -77,7 +79,7 @@ const DEFAULT_FORM: FormData = {
   allowedTeamIds: [],
 };
 
-function mapDtoToFormWithMethods(dto: any): FormData {
+function mapDtoToFormWithMethods(dto: AssessmentDetailDto): FormData {
   const rubrics = dto.rubrics && dto.rubrics.length > 0 ? dto.rubrics : [{ definition: "Overall Score", totalScore: dto.maxScore ?? 100 }];
   return {
     title: dto.title ?? "",
@@ -96,7 +98,7 @@ function mapDtoToFormWithMethods(dto: any): FormData {
     allowLateSubmissions: dto.allowLate ?? false,
     aiEvaluationEnabled: dto.aiEvaluationEnable ?? false,
     rubrics,
-    allowedTeamIds: (dto.teamAssessments ?? []).map((item: any) => Number(item.team_id ?? item.teamId ?? item.team?.id)).filter(Number.isFinite),
+    allowedTeamIds: (dto.teamAssessments ?? []).map((item) => Number(item.team_id ?? item.team?.id)).filter(Number.isFinite),
   };
 }
 
@@ -244,7 +246,7 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
 
           // Load resources from the assignment
           if (dto.resources && Array.isArray(dto.resources)) {
-            const files: UploadedFile[] = dto.resources.map((res: any) => ({
+            const files: UploadedFile[] = dto.resources.map((res) => ({
               id: String(res.id),
               name: res.resource?.title || "Untitled",
               size: "N/A",
@@ -258,7 +260,7 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
             console.log("✅ Resources loaded:", files);
           }
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("❌ Failed to load assignment:", err);
         if (!cancelled) setError("Could not load assignment details.");
       } finally {
@@ -380,9 +382,9 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
 
       setUploadedFiles((prev) => [...prev, ...uploadedFilesList]);
       setSuccessMessage(`Successfully uploaded ${uploadedFilesList.length} file(s).`);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Upload error:', error);
-      setError(error.message || 'Upload failed. Please try again.');
+      setError(errorDetails(error).message || 'Upload failed. Please try again.');
     } finally {
       setIsUploading(false);
       setUploadProgress(0);
@@ -410,9 +412,9 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
       setUploadedFiles((prev) => [...prev, newLink]);
       setLinkInput('');
       setSuccessMessage('Link added successfully.');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Link addition error:', error);
-      setError(error.message || 'Failed to add link. Please try again.');
+      setError(errorDetails(error).message || 'Failed to add link. Please try again.');
     } finally {
       setIsUploading(false);
     }
@@ -434,9 +436,9 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
       setSuccessMessage(`"${fileToDelete.file.name}" has been deleted successfully.`);
       setDeleteDialogOpen(false);
       setFileToDelete(null);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Delete error:', error);
-      setError(error.message || 'Failed to delete file. Please try again.');
+      setError(errorDetails(error).message || 'Failed to delete file. Please try again.');
     } finally {
       setIsDeleting(false);
     }
@@ -479,9 +481,9 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
       await assessmentService.publishAssessment(id);
       console.log("✅ Published:", id);
       setTimeout(() => onBack(), 500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("❌ Publish error:", err);
-      setError(err?.message ?? "Failed to publish assignment. Please try again.");
+      setError(errorDetails(err)?.message ?? "Failed to publish assignment. Please try again.");
     } finally {
       setIsSaving(false);
     }
@@ -505,9 +507,9 @@ export default function EditAssignmentDetail({ assignmentId, classId, onBack }: 
       } else {
         setTimeout(() => onBack(), 500);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("❌ Save error:", err);
-      setError(err?.message ?? "Failed to save changes. Please try again.");
+      setError(errorDetails(err)?.message ?? "Failed to save changes. Please try again.");
     } finally {
       setIsSaving(false);
     }

@@ -17,7 +17,7 @@ interface PrefetchState<T> {
     isPrefetching: boolean;
 }
 
-type FetchFn<T> = (page: number, limit: number, ...args: any[]) => Promise<{
+type FetchFn<T> = (page: number, limit: number, ...args: unknown[]) => Promise<{
     data: T[];
     total: number;
 }>;
@@ -28,7 +28,7 @@ const MAX_CACHE_SIZE = 5;
 export const usePaginationWithPrefetch = <T,>(
     fetchFn: FetchFn<T>,
     pageSize: number,
-    dependencies: any[] = []
+    dependencies: unknown[] = []
 ) => {
     const [state, setState] = useState<PrefetchState<T>>({
         currentData: [],
@@ -42,15 +42,15 @@ export const usePaginationWithPrefetch = <T,>(
 
     const cacheRef = useRef<Map<number, PaginationCache<T>>>(new Map());
     const pendingRequestsRef = useRef<Set<number>>(new Set());
-    const lastDependenciesRef = useRef<any[]>(dependencies);
+    const lastDependenciesRef = useRef<unknown[]>(dependencies);
 
-    const isCacheValid = (page: number): boolean => {
+    const isCacheValid = useCallback((page: number): boolean => {
         const cached = cacheRef.current.get(page);
         if (!cached) return false;
         return Date.now() - cached.timestamp < CACHE_DURATION;
-    };
+    }, []);
 
-    const addToCache = (page: number, data: T[], total: number) => {
+    const addToCache = useCallback((page: number, data: T[], total: number) => {
         const cache = cacheRef.current;
         cache.set(page, {
             data,
@@ -65,10 +65,10 @@ export const usePaginationWithPrefetch = <T,>(
             );
             cache.delete(oldestKey);
         }
-    };
+    }, [pageSize]);
 
     const fetchPage = useCallback(
-        async (page: number, ...args: any[]): Promise<T[]> => {
+        async (page: number, ...args: unknown[]): Promise<T[]> => {
             if (isCacheValid(page)) {
                 const cached = cacheRef.current.get(page)!;
                 return cached.data;
@@ -97,11 +97,11 @@ export const usePaginationWithPrefetch = <T,>(
                 pendingRequestsRef.current.delete(page);
             }
         },
-        [fetchFn, pageSize]
+        [fetchFn, pageSize, isCacheValid, addToCache]
     );
 
     const loadPage = useCallback(
-        async (page: number, ...args: any[]) => {
+        async (page: number, ...args: unknown[]) => {
             try {
                 setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
@@ -133,7 +133,7 @@ export const usePaginationWithPrefetch = <T,>(
     );
 
     const prefetchPage = useCallback(
-        async (page: number, ...args: any[]) => {
+        async (page: number, ...args: unknown[]) => {
             if (isCacheValid(page) || page < 1) return;
 
             setState((prev) => ({ ...prev, isPrefetching: true }));
@@ -143,7 +143,7 @@ export const usePaginationWithPrefetch = <T,>(
                 setState((prev) => ({ ...prev, isPrefetching: false }));
             }
         },
-        [fetchPage]
+        [fetchPage, isCacheValid]
     );
 
     const clearCache = useCallback(() => {
@@ -152,14 +152,14 @@ export const usePaginationWithPrefetch = <T,>(
     }, []);
 
     const goToPage = useCallback(
-        async (page: number, ...args: any[]) => {
+        async (page: number, ...args: unknown[]) => {
             await loadPage(page, ...args);
         },
         [loadPage]
     );
 
     const nextPage = useCallback(
-        async (...args: any[]) => {
+        async (...args: unknown[]) => {
             const next = state.currentPage + 1;
             if (next <= state.totalPages) {
                 await loadPage(next, ...args);
@@ -169,7 +169,7 @@ export const usePaginationWithPrefetch = <T,>(
     );
 
     const prevPage = useCallback(
-        async (...args: any[]) => {
+        async (...args: unknown[]) => {
             const prev = state.currentPage - 1;
             if (prev >= 1) {
                 await loadPage(prev, ...args);

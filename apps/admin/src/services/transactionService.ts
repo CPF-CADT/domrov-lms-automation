@@ -40,7 +40,7 @@ export interface AdminAdjustmentTransaction {
     balanceBefore: number;
     balanceAfter: number;
     description?: string;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export type Transaction = PaymentTransaction | AdminAdjustmentTransaction;
@@ -54,7 +54,7 @@ export interface TransactionDetail {
     method: string;
     status: 'paid' | 'unpaid';
     date: string;
-    transactionDetails: any;
+    transactionDetails: TransactionResponseDto;
 }
 
 export interface TransactionListResponse {
@@ -161,7 +161,7 @@ class TransactionService {
         }
     }
 
-    async verifyTransaction(id: number, verificationNote?: string): Promise<any> {
+    async verifyTransaction(id: number, verificationNote?: string): Promise<{ message: string }> {
         try {
             // API returns { success: true, data: { message: "..." } }
             // request function automatically unwraps to { message: "..." }
@@ -173,7 +173,7 @@ class TransactionService {
         }
     }
 
-    async failTransaction(id: number, reason: string = 'Rejected by admin', note?: string): Promise<any> {
+    async failTransaction(id: number, reason: string = 'Rejected by admin', note?: string): Promise<{ message: string }> {
         try {
             // API returns { success: true, data: { message: "..." } }
             // request function automatically unwraps to { message: "..." }
@@ -185,7 +185,7 @@ class TransactionService {
         }
     }
 
-    async verifyByHash(transactionHash: string, amount: number, userId: number): Promise<any> {
+    async verifyByHash(transactionHash: string, amount: number, userId: number): Promise<{ message: string }> {
         try {
             // API returns { success: true, data: { message: "..." } }
             // request function automatically unwraps to { message: "..." }

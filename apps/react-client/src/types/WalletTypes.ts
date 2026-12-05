@@ -69,7 +69,7 @@ export interface WalletTransactionResponseDto {
   balanceBefore?: number;
   balanceAfter: number;
   description?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   created_at: Date;
 }
 

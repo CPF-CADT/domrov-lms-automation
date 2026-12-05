@@ -2,7 +2,7 @@
 
 import { useParams, useLocation, Outlet } from "react-router-dom";
 import { Loader2 } from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/authState";
 import { UserRole } from "@/types/enums";
 import MainNavigation from "@/components/navigation/MainNavigation";
 import ClassSidebar from "@/pages/classes/components/ClassSidebar";
