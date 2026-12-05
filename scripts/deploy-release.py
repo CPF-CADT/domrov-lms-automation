@@ -22,6 +22,7 @@ IMAGE_TAGS = {
     "code-execution": "CODE_EXECUTION_IMAGE_TAG",
 }
 ENV_FILE = Path(".env.production")
+FRONTEND_RELEASE_RETENTION = 3
 
 
 def compose(env_file, *arguments, **kwargs):
@@ -82,6 +83,7 @@ def deploy_frontend(target, sha, status):
     releases.mkdir(exist_ok=True)
     releases.chmod(0o755)
     destination = root / target
+    prune_frontend_releases(root, target, status)
     stage = Path(tempfile.mkdtemp(prefix=f"{target}-{sha}.", dir=releases))
     previous = None
     original_directory = False
@@ -114,6 +116,7 @@ def deploy_frontend(target, sha, status):
             if previous:
                 atomic_write(status.with_suffix(".previous-frontend"), f"{previous}\n")
             committed = True
+            prune_frontend_releases(root, target, status)
         finally:
             next_link.unlink(missing_ok=True)
             if not committed and (published or original_directory):
@@ -129,6 +132,43 @@ def deploy_frontend(target, sha, status):
     finally:
         if not committed:
             shutil.rmtree(stage, ignore_errors=True)
+
+
+def prune_frontend_releases(root, target, status):
+    """Keep rollback-safe frontend releases while removing stale deployment files."""
+    releases = root / ".releases"
+    if not releases.is_dir():
+        return
+
+    protected = set()
+    destination = root / target
+    if destination.is_symlink():
+        current = (destination.parent / os.readlink(destination)).resolve(strict=False)
+        if current.parent == releases.resolve():
+            protected.add(current.name)
+
+    previous_file = status.with_suffix(".previous-frontend")
+    if previous_file.is_file():
+        previous = previous_file.read_text().strip()
+        if previous.startswith(".releases/"):
+            protected.add(Path(previous).name)
+
+    candidates = sorted(
+        (path for path in releases.iterdir() if path.is_dir() and not path.is_symlink()),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    for path in candidates:
+        if len(protected) >= FRONTEND_RELEASE_RETENTION:
+            break
+        protected.add(path.name)
+    for path in candidates:
+        if path.name not in protected:
+            shutil.rmtree(path, ignore_errors=True)
+
+    for path in releases.iterdir():
+        if path.is_symlink() and path.name.endswith(".next"):
+            path.unlink(missing_ok=True)
 
 
 def main():

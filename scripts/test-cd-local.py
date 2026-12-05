@@ -126,11 +126,17 @@ else:
             destination = work / "frontend" / target
             destination.mkdir(parents=True)
             (destination / "index.html").write_text("Old build")
+            releases = work / "frontend" / ".releases"
+            for index in range(6):
+                old = releases / f"{target}-old-{index}"
+                old.mkdir(parents=True, exist_ok=True)
+                (old / "index.html").write_text("Old release")
             deploy(target, archive=artifact, fail="FAIL_FRONTEND")
             assert (destination / "index.html").read_text() == "Old build"
             deploy(target, archive=artifact)
             assert destination.is_symlink()
             assert (destination / "index.html").read_text() == "<html>New frontend release</html>"
+            assert len([path for path in releases.iterdir() if path.is_dir() and not path.is_symlink() and path.name.startswith(f"{target}-")]) <= 3
             print(f"PASS {target} CD and rollback")
 
 

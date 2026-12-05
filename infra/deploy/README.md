@@ -92,6 +92,8 @@ Run Ansible before enabling [VPS CD](../../.github/workflows/_vps-cd.yml) so the
 
 After a successful CI run from a push to `main`, CD deploys the matching Docker image for any of the five backends or the static build for React Client or Admin. GitHub Actions passes the full commit SHA and CI run number automatically. After the first deployment, confirm login and a complete authenticated code-submission workflow.
 
+Terraform owns AWS networking and instance resources. Ansible owns host packages, Docker Compose, runtime configuration, persistent storage, and the `deploy-release.py` helper. CD owns only the selected image tag or frontend release and uses that helper under the deployment lock. Frontend releases are retained on the VPS with a bounded rollback window, so repeated CD runs do not fill the disk.
+
 Set secret rotation separately, since replacing a live database or RabbitMQ credential requires coordinating both sides.
 
 Ansible installs the server packages and configures both hosts after Ubuntu finishes cloud-init. Terraform preserves the recorded user data on existing EC2 instances. For a server still running the source-built stack, keep a copy of its working deployment files and environment for rollback before switching.
