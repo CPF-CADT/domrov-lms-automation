@@ -1,4 +1,4 @@
-# Per-service CI and CD templates
+# Per-service CI and CD templates - test
 
 The [workflow templates](workflows) are mock examples for sharing. The active workflows in `.github/workflows/` deploy all five backends and both frontends to VPS 1. See the [production deployment guide](../../infra/deploy/README.md) for GitHub settings and live hosting.
 
