@@ -1,3 +1,3 @@
 # Update the revision below in a push to main to run all seven CI workflows.
-# Each successful CI run triggers its own CD workflow.
+# Backend CD runs after Backend Integration CI passes and resolves the matching service CI run.
 revision=5
