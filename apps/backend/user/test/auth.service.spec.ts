@@ -37,10 +37,10 @@ describe('AuthService', () => {
     service = module.get(AuthService);
   });
 
-  // it('rejects a weak password before persistence', async () => {
-  //   await expect(service.register({ firstName: 'Sok', lastName: 'Dara', email: 'sok@example.com', password: 'weakpass', confirmPassword: 'weakpass' })).rejects.toThrow('Password must be at least 8 characters');
-  //   expect(users.save).not.toHaveBeenCalled();
-  // });
+  it('rejects a weak password before persistence', async () => {
+    await expect(service.register({ firstName: 'Sok', lastName: 'Dara', email: 'sok@example.com', password: 'weakpass', confirmPassword: 'weakpass' })).rejects.toThrow('Password must be at least 8 characters');
+    expect(users.save).not.toHaveBeenCalled();
+  });
 
   it('rejects login for an unverified user', async () => {
     users.findOne!.mockResolvedValue({ id: 1, email: 'sok@example.com', status: UserStatus.ACTIVE, isVerified: false } as User);

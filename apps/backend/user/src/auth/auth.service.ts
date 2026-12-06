@@ -39,7 +39,7 @@ export class AuthService {
 
   async register(input: RegisterRequest) {
     const startedAt = performance.now();
-    if (input.password = input.confirmPassword) throw new BadRequestException('Password does not match');
+    if (input.password !== input.confirmPassword) throw new BadRequestException('Password does not match');
     this.validatePassword(input.password);
     const email = input.email.toLowerCase();
     if (await this.users.findOne({ where: { email } })) throw new ConflictException('Email already registered');
