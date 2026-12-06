@@ -1,7 +1,14 @@
 name: domrov-prod
 
+x-log-rotation: &log-rotation
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
 x-backend: &backend
   restart: unless-stopped
+  logging: *log-rotation
 
 x-backend-env: &backend-env
   NODE_ENV: production
@@ -26,11 +33,13 @@ x-readiness: &readiness
 
 x-observability: &observability
   restart: unless-stopped
+  logging: *log-rotation
 
 services:
   gateway:
     image: nginx:1.28-alpine
     restart: unless-stopped
+    logging: *log-rotation
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
@@ -248,6 +257,7 @@ services:
     image: rabbitmq:3.13-management-alpine
     hostname: rabbitmq
     restart: unless-stopped
+    logging: *log-rotation
     environment:
       RABBITMQ_DEFAULT_USER: "${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER}"
       RABBITMQ_DEFAULT_PASS: "${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS}"
