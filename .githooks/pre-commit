@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-exec bash "$(git rev-parse --show-toplevel)/scripts/pre-commit-ci.sh"
+exec bash "$(git rev-parse --show-toplevel)/scripts/pre-commit-ci.sh" --all
