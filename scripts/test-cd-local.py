@@ -126,7 +126,7 @@ else:
             commands = calls.read_text().splitlines()
             assert f"pull {target}" in commands
             assert f"up -d --no-deps --no-build --pull never --wait --wait-timeout 180 {target}" in commands
-            assert "container prune --force --filter until=1h" in commands
+            assert "container prune --force" in commands
             assert "image prune --all --force --filter until=1h" in commands
             assert "builder prune --all --force --filter until=1h" in commands
             if target in {"user", "academic-service"}:

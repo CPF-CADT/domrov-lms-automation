@@ -109,7 +109,7 @@ def prune_unused_docker_objects():
     """Bound deployment storage without touching running containers or volumes."""
     try:
         subprocess.run(
-            ["docker", "container", "prune", "--force", "--filter", "until=1h"],
+            ["docker", "container", "prune", "--force"],
             check=True,
         )
         subprocess.run(
