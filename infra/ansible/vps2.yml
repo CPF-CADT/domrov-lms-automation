@@ -40,6 +40,13 @@
             delaycompress
             copytruncate
           }
+    - name: Check whether the PostgreSQL 16 main cluster exists
+      ansible.builtin.command: pg_lsclusters --no-header
+      register: postgres_clusters
+      changed_when: false
+    - name: Create the PostgreSQL 16 main cluster when missing
+      ansible.builtin.command: pg_createcluster 16 main
+      when: postgres_clusters.stdout is not search('^16\\s+main\\s+')
     - name: Start PostgreSQL 16
       ansible.builtin.systemd_service:
         name: postgresql@16-main
