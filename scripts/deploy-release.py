@@ -77,6 +77,34 @@ def deploy_image(target, sha, status):
             candidate.unlink(missing_ok=True)
 
 
+def env_value(name):
+    pattern = re.compile(rf"^\s*(?:export\s+)?{re.escape(name)}\s*=\s*(.*?)\s*$")
+    for line in reversed(ENV_FILE.read_text().splitlines()):
+        match = pattern.match(line)
+        if match:
+            return match.group(1).strip().strip("'\"")
+    return ""
+
+
+def remove_previous_service_images(target, sha):
+    """Remove old tags for one service after its new container is running."""
+    registry = env_value("DOCKER_REGISTRY")
+    if not registry:
+        return
+    repository = f"{registry}/domrov-{target}"
+    current_ref = f"{repository}:{sha}"
+    try:
+        references = subprocess.run(
+            ["docker", "image", "ls", repository, "--format", "{{.Repository}}:{{.Tag}}"],
+            check=True, capture_output=True, text=True,
+        ).stdout.splitlines()
+        for reference in references:
+            if reference and reference != current_ref:
+                subprocess.run(["docker", "image", "rm", reference], check=False, capture_output=True, text=True)
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"Warning: previous {target} image cleanup failed: {error}", file=sys.stderr)
+
+
 def prune_unused_docker_objects():
     """Bound deployment storage without touching running containers or volumes."""
     try:
@@ -218,6 +246,8 @@ def main():
         deploy = deploy_image if args.target in IMAGE_TAGS else deploy_frontend
         deploy(args.target, args.sha, status)
         atomic_write(status, f"{args.run_number} {args.sha}\n")
+        if args.target in IMAGE_TAGS:
+            remove_previous_service_images(args.target, args.sha)
         prune_unused_docker_objects()
         print(f"Deployed {args.target} at {args.sha}.")
 
