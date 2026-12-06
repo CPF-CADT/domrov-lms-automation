@@ -50,6 +50,7 @@ export class AuthService {
       email,
       password: await bcrypt.hash(input.password, 10),
       gender: input.gender,
+      dob: input.dob ? new Date(input.dob) : undefined,
       profilePictureUrl: input.profilePictureUrl,
       status: UserStatus.ACTIVE,
       role: SystemRole.USER,
@@ -227,7 +228,10 @@ export class AuthService {
       const existing = await this.users.findOne({ where: { phoneNumber: input.phoneNumber } });
       if (existing && existing.id !== userId) throw new BadRequestException('Phone number already in use');
     }
-    Object.assign(user, input);
+    Object.assign(user, {
+      ...input,
+      dob: input.dob ? new Date(input.dob) : undefined,
+    });
     await this.users.save(user);
     return { message: 'Profile updated successfully', user: await this.currentUser(userId) };
   }

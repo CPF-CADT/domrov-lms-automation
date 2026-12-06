@@ -1,5 +1,5 @@
 ---
-- name: Sync Grafana provisioning including HTTP 500 alerts
+- name: Sync Grafana provisioning including HTTP status logging and 500 alerts
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../observability/grafana/provisioning/"
     dest: "{{ deploy_root }}/infra/observability/grafana/provisioning/"

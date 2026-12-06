@@ -60,7 +60,7 @@ ansible-playbook -i infra/ansible/inventory.yml infra/ansible/site.yml \
   -e "database_private_ip=$(terraform -chdir=infra/terraform output -raw database_private_ip)"
 ```
 
-Grafana loads the dashboards automatically. RabbitMQ latency and application traces appear after the corresponding application activity.
+Grafana loads the dashboards automatically. The application logs dashboard includes an HTTP status/log-level table: 2xx and 3xx are `info`, 4xx are `warn`, and 5xx are `error`. RabbitMQ latency and application traces appear after the corresponding application activity.
 If a cAdvisor check fails, Ansible reports raw CPU samples and Compose labels, the CPU series retained by Prometheus, and recent cAdvisor logs.
 
 ### Update Grafana HTTP 500 email alerts

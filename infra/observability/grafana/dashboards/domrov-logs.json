@@ -97,6 +97,48 @@
       }
     },
     {
+      "id": 4,
+      "type": "table",
+      "title": "HTTP status and log level",
+      "description": "HTTP responses are logged as info for 2xx/3xx, warn for 4xx, and error for 5xx. HTTP 404 is shown as warn by the services.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service, status_code, level) (count_over_time({service=~\"$service\",level=~\"$level\"} | json | __error__=\"\" | event=\"http.request.completed\" | status_code=~\"[2345][0-9]{2}\" [$__interval]))",
+          "format": "table",
+          "instant": false,
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
       "id": 2,
       "type": "logs",
       "title": "Application log events",
@@ -107,7 +149,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 29,
         "w": 24,
         "h": 16
       },

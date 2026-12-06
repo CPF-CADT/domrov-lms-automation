@@ -276,6 +276,9 @@ components:
         password: { type: string, format: password, minLength: 8 }
         firstName: { type: string, minLength: 1 }
         lastName: { type: string, minLength: 1 }
+        gender: { type: string, nullable: true }
+        dob: { type: string, format: date, nullable: true }
+        profilePictureUrl: { type: string, nullable: true }
     LoginRequest:
       type: object
       required: [email, password]
