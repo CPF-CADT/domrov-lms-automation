@@ -23,6 +23,23 @@
         state: present
         update_cache: true
         cache_valid_time: 3600
+    - name: Configure PostgreSQL log rotation
+      ansible.builtin.copy:
+        dest: /etc/logrotate.d/postgresql-16-domrov
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          /var/log/postgresql/*.log {
+            daily
+            size 100M
+            rotate 7
+            missingok
+            notifempty
+            compress
+            delaycompress
+            copytruncate
+          }
     - name: Start PostgreSQL 16
       ansible.builtin.systemd_service:
         name: postgresql@16-main
