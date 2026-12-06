@@ -77,11 +77,19 @@ def deploy_image(target, sha, status):
             candidate.unlink(missing_ok=True)
 
 
-def prune_unused_images():
-    """Bound old backend image storage without touching containers or volumes."""
+def prune_unused_docker_objects():
+    """Bound deployment storage without touching running containers or volumes."""
     try:
         subprocess.run(
+            ["docker", "container", "prune", "--force", "--filter", "until=1h"],
+            check=True,
+        )
+        subprocess.run(
             ["docker", "image", "prune", "--all", "--force", "--filter", "until=1h"],
+            check=True,
+        )
+        subprocess.run(
+            ["docker", "builder", "prune", "--all", "--force", "--filter", "until=1h"],
             check=True,
         )
     except (OSError, subprocess.CalledProcessError) as error:
@@ -210,8 +218,7 @@ def main():
         deploy = deploy_image if args.target in IMAGE_TAGS else deploy_frontend
         deploy(args.target, args.sha, status)
         atomic_write(status, f"{args.run_number} {args.sha}\n")
-        if args.target in IMAGE_TAGS:
-            prune_unused_images()
+        prune_unused_docker_objects()
         print(f"Deployed {args.target} at {args.sha}.")
 
 
