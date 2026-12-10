@@ -10,6 +10,7 @@ interface BaseButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> 
     fullWidth?: boolean;
 }
 
+
 const variantStyles = {
     primary: 'bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500',
     secondary: 'bg-neutral-100 text-gray-700 hover:bg-neutral-200 focus:ring-blue-500',

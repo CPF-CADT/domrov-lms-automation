@@ -12,6 +12,7 @@ interface BadgeProps {
   className?: string;
 }
 
+
 const variantClasses: Record<BadgeVariant, string> = {
   primary: "bg-primary/10 text-primary border-primary/30",
   accent: "bg-accent/10 text-accent border-accent/30",

@@ -5,12 +5,14 @@ on:
     paths:
       - 'apps/admin/**'
       - '.github/workflows/admin-ci.yml'
+      - '.github/workflows/admin-cd.yml'
   push:
     branches: [main]
     paths:
       - '.github/rebuild-all.txt'
       - 'apps/admin/**'
       - '.github/workflows/admin-ci.yml'
+      - '.github/workflows/admin-cd.yml'
 
 permissions:
   contents: read

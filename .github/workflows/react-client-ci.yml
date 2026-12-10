@@ -5,12 +5,14 @@ on:
     paths:
       - 'apps/react-client/**'
       - '.github/workflows/react-client-ci.yml'
+      - '.github/workflows/react-client-cd.yml'
   push:
     branches: [main]
     paths:
       - '.github/rebuild-all.txt'
       - 'apps/react-client/**'
       - '.github/workflows/react-client-ci.yml'
+      - '.github/workflows/react-client-cd.yml'
 
 permissions:
   contents: read
