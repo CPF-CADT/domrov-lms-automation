@@ -19,7 +19,7 @@ interface StudentPortalProps {
   onFileRemoved: (index: number) => void;
   onResourcesChanged?: (resources: { resourceId?: string | number }[]) => Promise<void> | void;
   assignmentId?: string;
-  submissionId?: number;
+  submissionId?: string | number;
   submissionMethod?: string;
   onUploadComplete?: (data: unknown) => void;
   evaluationStatus?: boolean;
@@ -51,7 +51,12 @@ export default function StudentPortal({
   useEffect(() => setLocalStatus(status), [status]);
 
   const normalizedStatus = localStatus.toUpperCase();
-  const isSubmitted = ["QUEUED", "PENDING", "SUBMITTED", "LATE"].includes(normalizedStatus);
+  // PENDING is also the backend's "no submission yet" status. A real
+  // submitted record always has an ID; a saved draft has status DRAFT.
+  const isSubmitted = Boolean(submissionId) && (
+    ["SUBMITTED", "RESUBMITTED", "LATE", "GRADED"].includes(normalizedStatus) ||
+    (["QUEUED", "PENDING"].includes(normalizedStatus) && Boolean(submittedAt))
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -71,7 +76,7 @@ export default function StudentPortal({
     try {
       const result = await submissionService.unsubmitSubmission(submissionId);
       console.log("Unsubmit successful:", result);
-      setLocalStatus("PENDING");
+      setLocalStatus("DRAFT");
       setSuccessMessage("Assignment unsubmitted successfully! You can now edit it again.");
 
       // Refresh parent component
@@ -177,11 +182,10 @@ export default function StudentPortal({
           submissionId={submissionId}
           submissionMethod={submissionMethod}
           onUploadComplete={onUploadComplete}
-          submissionStatus={localStatus}
+          isSubmitted={isSubmitted}
           evaluationStatus={evaluationStatus}
           isEditDisabled={isEditDisabled}
           isLoading={isLoading}
-          onSubmissionStateChange={onSubmissionStateChange}
         />
 
         {/* Error Message */}

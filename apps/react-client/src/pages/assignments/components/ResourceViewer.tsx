@@ -2,7 +2,7 @@ import { useState } from "react";
 import { X, ExternalLink, Copy, Check } from "lucide-react";
 
 interface Resource {
-    id: number;
+    id: string | number;
     title: string;
     type: string;
     url?: string;

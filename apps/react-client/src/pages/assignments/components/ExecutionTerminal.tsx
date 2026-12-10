@@ -114,7 +114,7 @@ export default function ExecutionTerminal({ submissionId, files }: ExecutionTerm
     setEntries((current) => [...current, { command: nextCommand, result: { executionId: '', status: 'QUEUED' } }]);
     setCommand(''); setHistoryIndex(-1); setRunning(true);
     try {
-      const queued = await startCodeExecution({ submissionId, language, command: nextCommand, files });
+      const queued = await startCodeExecution({ submissionId, language, command: nextCommand });
       setActiveExecutionId(queued.executionId);
       updateEntry(entryIndex, { result: { executionId: queued.executionId, status: queued.status } });
       poll(queued.executionId, entryIndex);

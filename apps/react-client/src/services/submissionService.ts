@@ -15,6 +15,18 @@ import type {
     GradeSubmissionDTO,
 } from '@/types/submission';
 
+function unwrapSubmissionResponse(value: unknown): MySubmissionResponseDto {
+    let current = value;
+    for (let depth = 0; depth < 5 && current && typeof current === 'object'; depth += 1) {
+        const record = current as Record<string, unknown>;
+        if (record.id || record.submissionId) return record as unknown as MySubmissionResponseDto;
+        if ('data' in record) { current = record.data; continue; }
+        if ('submission' in record) { current = record.submission; continue; }
+        break;
+    }
+    return (current ?? {}) as MySubmissionResponseDto;
+}
+
 /**
  * Get my submission status for all assessments in a class (Student)
  */
@@ -28,7 +40,7 @@ export async function getMySubmissionStatusInClass(classId: string | number): Pr
  */
 export async function getMySubmissionStatus(assessmentId: string | number): Promise<MySubmissionResponseDto> {
     const response = (await axiosInstance.get(`/submissions/${assessmentId}/my-status`)).data;
-    return response.data;
+    return unwrapSubmissionResponse(response);
 }
 
 /**
@@ -129,7 +141,7 @@ export async function saveDraftAssignment(
     }
 ): Promise<MySubmissionResponseDto> {
     const response = (await axiosInstance.patch(`/submissions/${assessmentId}/submit`, data)).data;
-    return response.data;
+    return unwrapSubmissionResponse(response);
 }
 
 const submissionService = {

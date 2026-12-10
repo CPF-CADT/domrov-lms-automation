@@ -3,8 +3,7 @@
 import { errorDetails } from '@/utils/error';
 
 import { useRef, useState, useEffect } from "react";
-import { Upload, FileText, Trash, Lock, ArrowLeft } from "lucide-react";
-import submissionService from "@/services/submissionService";
+import { Upload, FileText, Trash, Lock } from "lucide-react";
 import fileUploadService from "@/services/fileUploadService";
 import ConfirmationDialog from "@/components/ConfirmationDialog";
 
@@ -16,7 +15,7 @@ export interface UploadedFile {
   path?: string;
   type?: 'file' | 'link';
   url?: string;
-  resourceId?: number;
+  resourceId?: string | number;
 }
 
 interface UploadSectionProps {
@@ -25,12 +24,11 @@ interface UploadSectionProps {
   onFileRemoved: (index: number) => void;
   onResourcesChanged?: (resources: { resourceId?: string | number }[]) => Promise<void> | void;
   assignmentId?: string;
-  submissionId?: number;
+  submissionId?: string | number;
   submissionMethod?: string;
   onUploadComplete?: (data: unknown) => void;
-  submissionStatus?: string;
+  isSubmitted?: boolean;
   evaluationStatus?: boolean;
-  onSubmissionStateChange?: () => void;
   isLoading?: boolean;
   isEditDisabled?: boolean;
 }
@@ -47,12 +45,10 @@ export default function UploadSection({
   submissionId,
   submissionMethod = "ANY",
   onUploadComplete,
-  submissionStatus = "PENDING",
+  isSubmitted = false,
   evaluationStatus,
-  onSubmissionStateChange,
   isEditDisabled = false
 }: UploadSectionProps) {
-  const isSubmitted = ["QUEUED", "PENDING", "SUBMITTED", "LATE"].includes(submissionStatus.toUpperCase());
   const normalizedSubmissionMethod = submissionMethod.toUpperCase();
   const [isDragging, setIsDragging] = useState(false);
   const [uploadMode, setUploadMode] = useState<'file' | 'link'>(
@@ -61,7 +57,6 @@ export default function UploadSection({
   const [linkInput, setLinkInput] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [isUnsubmitting, setIsUnsubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -98,37 +93,6 @@ export default function UploadSection({
           removed.forEach((_) => onFileRemoved(uploadedFiles.indexOf(_)));
         }
       }
-    }
-  };
-
-  const handleUnsubmit = async () => {
-    if (!assignmentId || assignmentId === "default") {
-      setError("Cannot unsubmit: assignment ID is missing");
-      return;
-    }
-
-    const confirmed = window.confirm(
-      "Are you sure you want to unsubmit this assignment? You will be able to make changes and resubmit."
-    );
-
-    if (!confirmed) return;
-
-    setIsUnsubmitting(true);
-    setError(null);
-    setSuccessMessage(null);
-    try {
-        const result = await submissionService.unsubmitSubmission(assignmentId);
-      console.log("Unsubmit successful:", result);
-
-      // Notify parent to refresh submission data
-      onSubmissionStateChange?.();
-
-      setSuccessMessage("Assignment unsubmitted successfully. You can now make changes.");
-    } catch (error: unknown) {
-      console.error("Unsubmit error:", error);
-      setError(errorDetails(error).message || "Failed to unsubmit. Please try again.");
-    } finally {
-      setIsUnsubmitting(false);
     }
   };
 
@@ -201,6 +165,10 @@ export default function UploadSection({
 
   const handleFiles = async (files: File[]) => {
     if (isUploading || files.length === 0) return;
+    if (files.length !== 1 || !files[0].name.toLowerCase().endsWith('.zip')) {
+      setError('Upload one ZIP archive containing your code.');
+      return;
+    }
     if (!assignmentId || assignmentId === "default") {
       setError("Assignment ID is missing. Please reload the page and try again.");
       return;
@@ -362,40 +330,6 @@ export default function UploadSection({
         </div>
       )}
 
-      {/* SUBMITTED STATE - Show unsubmit option */}
-      {isSubmitted && evaluationStatus !== true && uploadedFiles.length > 0 && (
-        <div className="bg-green-50 border-2 border-green-200 rounded-xl p-6 mb-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h4 className="text-sm font-bold text-green-900 mb-1">Assignment Submitted</h4>
-              <p className="text-sm text-green-800 mb-4">
-                Your submission has been received by your instructor. You can unsubmit to make changes before grading.
-              </p>
-              <p className="text-xs text-green-700">
-                <strong>Note:</strong> Once graded, you will not be able to unsubmit or make changes.
-              </p>
-            </div>
-            <button
-              onClick={handleUnsubmit}
-              disabled={isUnsubmitting}
-              className="shrink-0 px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white rounded-lg font-semibold transition-all flex items-center gap-2 whitespace-nowrap"
-            >
-              {isUnsubmitting ? (
-                <>
-                  <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Unsubmitting...
-                </>
-              ) : (
-                <>
-                  <ArrowLeft className="w-4 h-4" />
-                  Unsubmit
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* NORMAL UPLOAD STATE - Show upload UI */}
       {(!isSubmitted || uploadedFiles.length === 0) && evaluationStatus !== true && (
         <>
@@ -442,7 +376,8 @@ export default function UploadSection({
               <input
                 ref={fileInputRef}
                 type="file"
-                multiple
+                multiple={false}
+                accept=".zip,application/zip,application/x-zip-compressed"
                 onChange={handleFileInput}
                 disabled={isUploading}
                 className="hidden"
@@ -452,10 +387,10 @@ export default function UploadSection({
                   <Upload className="w-8 h-8 text-blue-600" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-slate-900 mb-1">Drag and drop code files here</p>
+                  <p className="text-sm font-bold text-slate-900 mb-1">Upload one ZIP archive with your code</p>
                   <p className="text-xs text-slate-500">or <span className="text-blue-600 font-medium underline">browse from computer</span></p>
                 </div>
-                <p className="text-xs text-slate-400 mt-2">SUPPORTED: .PY, .JS, .ZIP, .PDF, .DOCX</p>
+                <p className="text-xs text-slate-400 mt-2">SUPPORTED: .ZIP</p>
                 {isUploading && (
                   <div className="w-full max-w-xs mt-2" aria-live="polite">
                     <div className="flex justify-between text-xs text-blue-600 font-medium mb-1">

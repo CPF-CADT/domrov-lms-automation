@@ -54,10 +54,14 @@ export default function StudentAssignmentDetail() {
       const savedSubmission = await submissionService.saveDraftAssignment(id, {
         resourceId,
       });
-      if (!savedSubmission.id) throw new Error("The draft was saved without a submission ID.");
+      // Read the persisted status record as the source of truth; some API
+      // deployments wrap draft responses differently from status responses.
+      const persistedSubmission = await submissionService.getMySubmissionStatus(id);
+      const savedSubmissionId = persistedSubmission.submissionId ?? persistedSubmission.id ?? savedSubmission.submissionId ?? savedSubmission.id;
+      if (!savedSubmissionId) throw new Error("The draft was saved without a submission ID.");
 
       // Fetch detailed submission to get actual saved resources
-      const detailedSubmission = await submissionService.getSubmissionDetails(savedSubmission.id);
+      const detailedSubmission = await submissionService.getSubmissionDetails(savedSubmissionId);
       setSubmission(detailedSubmission);
 
       // Map updated resources to UploadedFile format
@@ -227,7 +231,11 @@ export default function StudentAssignmentDetail() {
 
   const allowedTabs: StudentTabId[] = ["general", "assignment"];
   const evaluation = submission?.evaluation;
-  const hasSubmitted = ["QUEUED", "PENDING", "SUBMITTED", "LATE", "GRADED"].includes(String(submission?.status ?? "").toUpperCase());
+  const submissionStatus = String(submission?.status ?? "").toUpperCase();
+  const hasSubmitted = Boolean(submission?.id) && (
+    ["SUBMITTED", "RESUBMITTED", "LATE", "GRADED"].includes(submissionStatus) ||
+    (["QUEUED", "PENDING"].includes(submissionStatus) && Boolean(submission?.submittedAt))
+  );
   const submissionMethod = String(assignment?.allowedSubmissionMethod ?? "ANY").toUpperCase();
   const isGraded = Boolean(evaluation?.isApproved);
   const isEvaluationPending = hasSubmitted && Boolean(evaluation && !evaluation.isApproved);
@@ -310,7 +318,7 @@ export default function StudentAssignmentDetail() {
                       status={submission?.status || "PENDING"}
                       progress={{ current: submission?.status === "GRADED" ? 100 : hasSubmitted ? 50 : 0, total: 100 }}
                       progressPercent={0}
-                      submittedAt={submission?.submissionTime ? new Date(submission.submissionTime).toLocaleString('en-US', {
+                      submittedAt={(submission?.submittedAt ?? submission?.submissionTime) ? new Date(submission.submittedAt ?? submission.submissionTime!).toLocaleString('en-US', {
                         year: 'numeric',
                         month: 'short',
                         day: 'numeric',

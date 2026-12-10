@@ -89,7 +89,7 @@ export async function downloadFile(resourceId: number): Promise<Blob> {
 }
 
 /** Download the original submitted archive through the teacher-authorized API. */
-export async function downloadSubmissionArchive(submissionId: number): Promise<Blob> {
+export async function downloadSubmissionArchive(submissionId: string | number): Promise<Blob> {
     const response = await axiosInstance.get<Blob>(`/file/submission/${submissionId}/download`, {
         responseType: 'blob',
     });

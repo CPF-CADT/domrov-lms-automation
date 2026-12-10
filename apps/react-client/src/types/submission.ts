@@ -85,14 +85,14 @@ export interface AssessmentBasicInfoDto {
 
 // Resource DTOs
 export interface ResourceBasicInfoDto {
-  id: number;
+  id: string | number;
   title: string;
   type: ResourceType;
   url: string | null;
 }
 
 export interface SubmissionResourceDto {
-  id: number;
+  id: string | number;
   resource: ResourceBasicInfoDto | null;
 }
 
@@ -132,10 +132,11 @@ export interface EvaluationSummaryDto {
 
 // Submission Viewer Response
 export interface SubmissionViewerResponseDto {
-  id: number;
+  id: string | number;
   created_at: Date;
   updated_at: Date;
   submissionTime: Date;
+  submittedAt?: Date | null;
   status: SubmissionStatus;
   attemptNumber: number;
   user: UserBasicInfoDto | null;
@@ -155,7 +156,8 @@ export interface MySubmissionResourceDto {
 }
 
 export interface MySubmissionResponseDto {
-  id?: number;
+  id?: string | number;
+  submissionId?: string | number;
   status: SubmissionStatus;
   attemptNumber?: number;
   submissionTime?: Date;

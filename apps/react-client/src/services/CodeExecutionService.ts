@@ -16,7 +16,6 @@ export async function startCodeExecution(input: {
   language: string;
   command: string;
   stdin?: string;
-  files: ExecutionProjectFile[];
 }): Promise<{ executionId: string; status: string }> {
   const response = (await axiosInstance.post('/executions', input)).data;
   return response.data ?? response;

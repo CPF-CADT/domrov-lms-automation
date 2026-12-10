@@ -241,6 +241,7 @@ export class AcademicService {
     if (!assignment) throw new NotFoundException('Assignment not found');
     await this.requireMember(assignment.classId, userId);
     let submission = await this.submissions.findOneBy({ assignmentId, userId });
+    if (!input.resourceId && !submission?.resourceId) throw new BadRequestException('Upload your work before saving or submitting it');
     if (!submission) {
       submission = this.submissions.create({ assignmentId, userId, resourceId: input.resourceId ?? undefined as any, language: input.language, teamId: input.teamId, comments: input.comments, status });
     } else {
@@ -318,8 +319,10 @@ export class AcademicService {
     const a = await this.assignments.findOneBy({ id: s.assignmentId });
     if (!a) throw new NotFoundException('Assignment not found');
     if (String(s.userId) !== actorId) await this.requireInstructor(a.classId, actorId);
+    const resource = await this.resources.findOneBy({ id: s.resourceId });
     return {
       ...s,
+      resources: resource ? [{ id: resource.id, resource }] : [],
       evaluation: s.score === null || s.score === undefined ? null : {
         id: s.evaluationId ?? `manual-${s.id}`,
         score: Number(s.score),
@@ -433,6 +436,23 @@ export class AcademicService {
     const submission = await this.getSubmissionForUser(submissionId, userId);
     const resource = await this.resources.findOneBy({ id: submission.resourceId });
     if (!resource) throw new NotFoundException('Resource not found');
+    return resource;
+  }
+
+  async getSubmittedZipForExecution(submissionId: string, userId: string) {
+    const submission = await this.submissions.findOneBy({ id: submissionId });
+    if (!submission) throw new NotFoundException('Submission not found');
+    const assignment = await this.assignments.findOneBy({ id: submission.assignmentId });
+    if (!assignment) throw new NotFoundException('Assignment not found');
+    await this.requireInstructor(assignment.classId, userId);
+    if (!submission.submittedAt) {
+      throw new ForbiddenException('Only submitted student work can be executed');
+    }
+    const resource = await this.resources.findOneBy({ id: submission.resourceId });
+    if (!resource) throw new NotFoundException('Submission resource not found');
+    if (!(resource.title.toLowerCase().endsWith('.zip') || resource.contentType === 'application/zip' || resource.contentType === 'application/x-zip-compressed')) {
+      throw new BadRequestException('Teacher execution is available only for ZIP submissions');
+    }
     return resource;
   }
 

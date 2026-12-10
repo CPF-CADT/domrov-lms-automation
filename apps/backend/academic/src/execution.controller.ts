@@ -1,16 +1,11 @@
 import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req, UseGuards, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { IsArray, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { randomUUID } from 'crypto';
 import AdmZip from 'adm-zip';
 import { AcademicService } from './academic.service';
 import { AuthenticatedRequest, JwtBoundaryGuard } from './auth';
 import { EvaluationPublisher } from './messaging/rabbitmq';
-
-class ExecutionFileDto {
-  @IsString() @MinLength(1) @MaxLength(300) path!: string;
-  @IsString() @MaxLength(5_000_000) content!: string;
-}
 
 class CreateExecutionDto {
   @IsString() submissionId!: string;
@@ -18,7 +13,6 @@ class CreateExecutionDto {
   @IsString() language!: string;
   @IsString() @MinLength(1) @MaxLength(1000) command!: string;
   @IsOptional() @IsString() @MaxLength(100_000) stdin?: string;
-  @IsArray() files!: ExecutionFileDto[];
 }
 
 interface SnapshotFile { path: string; content: string; }
@@ -31,7 +25,9 @@ export class ExecutionController {
 
   @Post()
   async create(@Body() input: CreateExecutionDto, @Req() request: AuthenticatedRequest) {
-    await this.academic.getSubmissionForUser(input.submissionId, request.user.sub);
+    await this.academic.getSubmittedZipForExecution(input.submissionId, request.user.sub);
+    const files = await this.snapshotFiles(input.submissionId, request.user.sub);
+    if (!files.length) throw new NotFoundException('The submitted ZIP contains no files');
     const executionId = randomUUID();
     await this.publisher.publishCodeExecution({
       executionId,
@@ -41,7 +37,7 @@ export class ExecutionController {
       language: input.language,
       command: input.command,
       stdin: input.stdin,
-      files: input.files,
+      files,
     });
     return { executionId, status: 'QUEUED' };
   }

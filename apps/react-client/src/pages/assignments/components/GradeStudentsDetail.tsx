@@ -293,7 +293,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
         }
     };
 
-    const handleDownloadSubmission = async (submissionId: number) => {
+    const handleDownloadSubmission = async (submissionId: string | number) => {
         try {
             setIsDownloading(true);
             const blob = await fileService.downloadSubmissionArchive(submissionId);
@@ -361,6 +361,10 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
             return String(id) === String(selectedStudentId);
         });
         const selectedSubmissionId = selectedRosterItem?.submissionId ?? submissionDetail?.id;
+        const isSubmittedZip = Boolean(
+            submissionDetail?.submittedAt &&
+            submissionDetail.resources?.some((item) => item.resource?.title?.toLowerCase().endsWith('.zip'))
+        );
 
         return (
             <div className="min-h-full bg-slate-50">
@@ -458,7 +462,7 @@ export default function GradeStudentsDetail({ assignmentId, onBack }: GradeStude
                                                 onFeedbackChanged={setRefreshCurrent}
                                                 onSnapshotReady={setExecutionFiles}
                                             />
-                                            <div className="mt-4"><ExecutionTerminal submissionId={selectedSubmissionId} files={executionFiles} /></div>
+                                            {isSubmittedZip ? <div className="mt-4"><ExecutionTerminal submissionId={selectedSubmissionId} files={executionFiles} /></div> : <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Execution is available after the student submits a ZIP archive.</p>}
                                         </>
                                     ) : (
                                         <p className="text-slate-600 text-sm">No code submitted yet.</p>

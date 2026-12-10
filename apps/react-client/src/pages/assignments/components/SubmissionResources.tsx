@@ -1,7 +1,7 @@
 import { FileText, ExternalLink, Eye } from "lucide-react";
 
 export interface Resource {
-    id: number;
+    id: string | number;
     title: string;
     type: string;
     url?: string;
