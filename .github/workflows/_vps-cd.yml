@@ -78,9 +78,10 @@ jobs:
   deploy:
     needs: resolve-source-run
     if: >-
-      inputs.source_workflow == '' ||
-      (needs.resolve-source-run.result == 'success' &&
-       needs.resolve-source-run.outputs.should_deploy == 'true')
+      always() &&
+      (inputs.source_workflow == '' ||
+       (needs.resolve-source-run.result == 'success' &&
+        needs.resolve-source-run.outputs.should_deploy == 'true'))
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 25

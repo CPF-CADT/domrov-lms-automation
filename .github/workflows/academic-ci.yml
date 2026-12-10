@@ -8,6 +8,7 @@ on:
       - '.github/workflows/academic-ci.yml'
       - '.github/workflows/_image-ci.yml'
       - '.github/workflows/_node-service-tests.yml'
+      - '.github/workflows/_vps-cd.yml'
   push:
     branches: [main]
     paths:
@@ -18,6 +19,7 @@ on:
       - '.github/workflows/academic-ci.yml'
       - '.github/workflows/_image-ci.yml'
       - '.github/workflows/_node-service-tests.yml'
+      - '.github/workflows/_vps-cd.yml'
 
 jobs:
   test:

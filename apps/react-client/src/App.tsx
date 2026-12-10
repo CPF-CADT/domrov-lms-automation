@@ -55,6 +55,7 @@ const RoleAwareClassTab: React.FC<{ tab: 'general' | 'assignment' }> = ({ tab })
     return () => { cancelled = true; };
   }, [classId]);
 
+  
   if (!classId || !role) return null;
   const isTeacher = ['teacher', 'teacherassistant'].includes(String(role).toLowerCase());
 

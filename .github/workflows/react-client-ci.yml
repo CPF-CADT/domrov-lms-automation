@@ -6,6 +6,7 @@ on:
       - 'apps/react-client/**'
       - '.github/workflows/react-client-ci.yml'
       - '.github/workflows/react-client-cd.yml'
+      - '.github/workflows/_vps-cd.yml'
   push:
     branches: [main]
     paths:
@@ -13,6 +14,7 @@ on:
       - 'apps/react-client/**'
       - '.github/workflows/react-client-ci.yml'
       - '.github/workflows/react-client-cd.yml'
+      - '.github/workflows/_vps-cd.yml'
 
 permissions:
   contents: read
