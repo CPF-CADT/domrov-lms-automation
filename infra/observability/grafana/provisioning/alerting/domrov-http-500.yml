@@ -64,3 +64,60 @@ groups:
           receiver: DOMROV HTTP 500 email
           group_wait: 0s
           group_by: [alertname, service, request_route]
+
+      - uid: domrov-service-unavailable
+        title: DOMROV service unavailable
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 60, to: 0}
+            model:
+              refId: A
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                sum((probe_success{job="domrov-http"} == 0) or
+                (up{job="domrov-http"} == 0)) or vector(0)
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              refId: B
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              type: reduce
+              reducer: last
+              conditions:
+                - evaluator: {type: gt, params: []}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last, params: []}
+                  type: query
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              refId: C
+              datasource: {type: __expr__, uid: __expr__}
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {type: last, params: []}
+                  type: query
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          summary: A DOMROV service readiness probe is failing
+          description: One or more HTTP readiness probes have failed for at least one minute.
+        labels:
+          severity: critical
+        notification_settings:
+          receiver: DOMROV HTTP 500 email
+          group_wait: 0s
+          group_by: [alertname]

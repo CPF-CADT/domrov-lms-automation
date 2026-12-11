@@ -606,8 +606,15 @@ services:
       GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-admin}"
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-domrov-local}
       GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SMTP_ENABLED: "${GRAFANA_SMTP_ENABLED:-false}"
+      GF_SMTP_HOST: "${SMTP_HOST:-localhost}:${SMTP_PORT:-587}"
+      GF_SMTP_USER: "${SMTP_USER:-}"
+      GF_SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      GF_SMTP_FROM_ADDRESS: "${SMTP_FROM:-${SMTP_USER:-admin@localhost}}"
+      GF_SMTP_FROM_NAME: "DOMROV Grafana"
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./infra/observability/grafana/provisioning/alerting:/etc/grafana/provisioning/alerting:ro
       - ./infra/observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
       - ./infra/observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro

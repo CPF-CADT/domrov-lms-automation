@@ -86,6 +86,14 @@ resource "aws_vpc_security_group_ingress_rule" "admin_ssh" {
   to_port           = 22
 }
 
+resource "aws_vpc_security_group_ingress_rule" "database_admin_ssh" {
+  security_group_id = aws_security_group.database.id
+  cidr_ipv4         = var.admin_cidr
+  ip_protocol       = "tcp"
+  from_port         = 22
+  to_port           = 22
+}
+
 resource "aws_vpc_security_group_ingress_rule" "database_from_app" {
   for_each                     = toset(["22", "5432"])
   security_group_id            = aws_security_group.database.id

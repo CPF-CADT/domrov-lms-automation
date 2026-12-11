@@ -82,7 +82,7 @@ variable "database_instance_type" {
 }
 
 variable "admin_cidr" {
-  description = "IPv4 CIDR allowed to SSH to the app instance."
+  description = "IPv4 CIDR allowed to SSH to the app and database instances."
   type        = string
 
   validation {

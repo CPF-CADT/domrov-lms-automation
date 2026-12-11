@@ -63,9 +63,9 @@ ansible-playbook -i infra/ansible/inventory.yml infra/ansible/site.yml \
 Grafana loads the dashboards automatically. The application logs dashboard includes an HTTP status/log-level table: 2xx and 3xx are `info`, 4xx are `warn`, and 5xx are `error`. RabbitMQ latency and application traces appear after the corresponding application activity.
 If a cAdvisor check fails, Ansible reports raw CPU samples and Compose labels, the CPU series retained by Prometheus, and recent cAdvisor logs.
 
-### Update Grafana HTTP 500 email alerts
+### Update Grafana email alerts
 
-Grafana reuses the User service's SMTP settings from the deployed environment. It evaluates Loki every minute and emails the provisioned DOMROV contact point for completed backend requests returning HTTP 500 in the last five minutes.
+Grafana reuses the User service's SMTP settings from the deployed environment. It evaluates Loki for backend HTTP 500 responses and Prometheus for failed service readiness probes, then emails the provisioned DOMROV contact point. A service must remain unavailable for one minute before its alert fires.
 
 ```bash
 ansible-playbook -i infra/ansible/inventory.yml infra/ansible/vps1.yml \

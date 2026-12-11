@@ -438,6 +438,8 @@ From the repository root, run `docker compose up -d --build`.
 
 Both frontends use the gateway URL resolved from `GATEWAY_PORT` or `API_BASE_URL`. The client reads this at container startup. Rebuild `react-admin` after changing its API URL so the new value is included in the admin bundle.
 
+Grafana's service-down and HTTP 500 email alerts are provisioned locally. To send local email, set `GRAFANA_SMTP_ENABLED=true` and `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` in your untracked `.env`, then run `docker compose up -d --force-recreate grafana`. For production, deploy the Grafana provisioning files and restart Grafana with the `grafana-alerts` Ansible tag.
+
 To manage local development secrets centrally, follow the [local Infisical setup](docs/infisical.md).
 
 For the two-VPS deployment with prebuilt images, see the [production Compose guide](infra/deploy/README.md).
